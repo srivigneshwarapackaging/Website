@@ -37,10 +37,6 @@ export const metadata: Metadata = {
       "Corrugated packaging engineered to perform — manufactured in Bengaluru since the 1990s.",
     type: "website",
   },
-  icons: {
-    icon: "/brand/logo-mark.svg",
-    apple: "/brand/logo-mark.svg",
-  },
 };
 
 export default function RootLayout({
