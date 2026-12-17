@@ -9,7 +9,7 @@ import type {
 import { mapsUrl, whatsappUrl } from "@/lib/whatsapp";
 import { navHref } from "@/lib/nav-target";
 import { BackToTop } from "@/components/layout/BackToTop";
-import { BrandLogo } from "@/components/brand/BrandLogo";
+import { SiteImage } from "@/components/design-system/SiteImage";
 
 /**
  * Footer — §9 (13) / §2.2
@@ -95,7 +95,15 @@ export function SiteFooter({
         <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-12 lg:gap-8">
           {/* Brand */}
           <div className="lg:col-span-4">
-            <BrandLogo logoUrl={company.logoUrl} variant="footer" />
+            <Link href="/" aria-label={`${company.name} home`} className="inline-block">
+              <SiteImage
+                src="/brand/svp-logo-horizontal.png"
+                alt={company.name}
+                width={780}
+                height={247}
+                className="h-auto w-[260px]"
+              />
+            </Link>
             <p className="mt-5 max-w-xs text-[0.875rem] leading-relaxed text-text-secondary">
               {company.tagline}
             </p>

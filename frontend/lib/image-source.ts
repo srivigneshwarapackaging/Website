@@ -4,7 +4,7 @@ const optimized = new Set([
   "/materials/kraft-flute.png", "/materials/corrugated-board.png",
   "/materials/open-diecut-box.png", "/box1.jpg", "/box2.jpeg",
   "/brand/logo.png", "/brand/logo-reference.png", "/brand/logo-mark.png",
-  "/brand/logo-lockup.png", "/brand/logo-icon.png",
+  "/brand/logo-lockup.png", "/brand/logo-icon.png", "/brand/svp-logo-horizontal.png",
 ]);
 
 export function imageSource(source: string) {
