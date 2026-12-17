@@ -223,7 +223,18 @@ export function BrandLogo({
         className
       )}
     >
-      <BrandMark size={markSize} />
+      {variant === "footer" ? (
+        <Image
+          src="/brand/svp-cube.png"
+          alt=""
+          aria-hidden
+          width={232}
+          height={264}
+          className="h-[52px] w-auto shrink-0"
+        />
+      ) : (
+        <BrandMark size={markSize} />
+      )}
       <BrandWordmark compact={variant === "header"} />
     </span>
   );
