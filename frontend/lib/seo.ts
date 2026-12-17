@@ -33,7 +33,7 @@ function to24h(time: string) {
 }
 
 /**
- * Turns CMS office-hour rows such as { label: "Mon – Sat", value: "9:00 AM – 7:00 PM IST" }
+ * Turns CMS office-hour rows such as { label: "Mon – Fri", value: "9:00 AM – 5:00 PM IST" }
  * into schema.org OpeningHoursSpecification. Rows that are not day/time ranges
  * (e.g. "Quote turnaround") are ignored, so the schema only states what the page states.
  */

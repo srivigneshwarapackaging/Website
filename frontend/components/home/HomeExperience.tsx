@@ -66,7 +66,7 @@ export function HomeExperience({ content }: { content: SiteContentData }) {
     "@id": `${SITE_URL}/#business`,
     url: SITE_URL,
     image: `${SITE_URL}/opengraph-image`,
-    logo: `${SITE_URL}/brand/logo-mark.png`,
+    logo: `${SITE_URL}/brand/svp-badge.png`,
     name: content.company.name,
     description: content.hero.subtitle,
     email: content.contact.email,

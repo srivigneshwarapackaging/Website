@@ -359,15 +359,15 @@ export const DEFAULT_SITE_CONTENT: SiteContentData = {
     phone: "+91 9945019279",
     email: "svcartons2015@gmail.com",
     address: "Old Sy. No. 45/1, New Sy. No. 45/9, Kadaranahalli Village, Dasanapura Hobli, Bengaluru North Taluk, Karnataka 562162, India",
-    mapUrl: "",
+    mapUrl: "https://www.google.com/maps?cid=10461393546453275711",
     mapLabel: "Kadaranahalli, Bengaluru North",
-    coordinates: "",
+    coordinates: "13.0399° N, 77.4461° E",
     infoHeadline: "Tell us about your packaging job",
     infoSubtext:
       "Share ply requirements, dimensions, print needs, or monthly volume — we'll respond with specs and pricing.",
     trustPoints: ["24h response", "Get a quote", "Bulk quotes"],
     officeHours: [
-      { label: "Mon – Sat", value: "9:00 AM – 6:00 PM IST" },
+      { label: "Mon – Fri", value: "9:00 AM – 5:00 PM IST" },
       { label: "Quote turnaround", value: "Within 24 hours" },
       { label: "Production lead", value: "5–7 business days" },
     ],

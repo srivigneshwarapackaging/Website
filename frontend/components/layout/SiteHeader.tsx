@@ -94,12 +94,7 @@ export function SiteHeader({
           className="-ml-1 flex items-center rounded-[6px] px-1 py-1 transition-opacity hover:opacity-80"
           aria-label={`${company?.name || "Sri Vigneshwara Packaging"} — back to top`}
         >
-          <span className="hidden sm:inline-flex">
-            <BrandLogo logoUrl={company?.logoUrl} variant="header" />
-          </span>
-          <span className="inline-flex sm:hidden">
-            <BrandLogo logoUrl={company?.logoUrl} variant="mark" />
-          </span>
+          <BrandLogo logoUrl={company?.logoUrl} variant="header" />
         </motion.button>
 
         <nav aria-label="Primary" className="hidden items-center gap-8 lg:flex">

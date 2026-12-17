@@ -95,7 +95,9 @@ export function SiteFooter({
         <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-12 lg:gap-8">
           {/* Brand */}
           <div className="lg:col-span-4">
-            <BrandLogo logoUrl={company.logoUrl} variant="footer" />
+            <Link href="/" aria-label={`${company.name} home`} className="inline-block">
+              <BrandLogo logoUrl={company.logoUrl} variant="footer" />
+            </Link>
             <p className="mt-5 max-w-xs text-[0.875rem] leading-relaxed text-text-secondary">
               {company.tagline}
             </p>

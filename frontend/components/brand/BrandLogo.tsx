@@ -3,147 +3,29 @@
 import { SiteImage as Image } from "@/components/design-system/SiteImage";
 import { cn } from "@/lib/utils";
 
-const GOLD = {
-  highlight: "#f0e0c4",
-  light: "#e8d5b7",
-  mid: "#c4a574",
-  dark: "#a07d4e",
-  shadow: "#7a5c38",
-  edge: "#5c4528",
-} as const;
+/** Isometric SVP cube — S on top, V on the left face, P on the right. */
+const CUBE = { src: "/brand/svp-cube.png", width: 232, height: 264 } as const;
 
-/**
- * Isometric folded carton corner — S / V / P on left, top, and right faces.
- */
 export function BrandMark({
   size = 36,
   className,
-  gradientId,
 }: {
+  /** Rendered height in px; width follows the cube's aspect ratio. */
   size?: number;
   className?: string;
+  /** Kept for callers of the old SVG mark; no longer used. */
   gradientId?: string;
 }) {
-  // Keep the SVG gradient IDs deterministic between the server render and
-  // hydration. React's generated useId can shift when the auth error tree is
-  // rendered through a different boundary, producing a hydration mismatch.
-  const base = gradientId || "brand-mark";
-  const gTop = `${base}-top`;
-  const gLeft = `${base}-left`;
-  const gRight = `${base}-right`;
-
-  const letterStyle = {
-    fontFamily: "system-ui, -apple-system, sans-serif",
-    fontWeight: 700,
-    fill: "#1c1917",
-  } as const;
-
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
-      fill="none"
+    <Image
+      src={CUBE.src}
+      alt=""
       aria-hidden
-      shapeRendering="geometricPrecision"
-      className={cn("shrink-0", className)}
-    >
-      <defs>
-        <linearGradient id={gTop} x1="12" y1="6" x2="36" y2="16" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={GOLD.highlight} />
-          <stop offset="50%" stopColor={GOLD.light} />
-          <stop offset="100%" stopColor={GOLD.mid} />
-        </linearGradient>
-        <linearGradient id={gLeft} x1="6" y1="16" x2="24" y2="44" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={GOLD.light} />
-          <stop offset="55%" stopColor={GOLD.mid} />
-          <stop offset="100%" stopColor={GOLD.dark} />
-        </linearGradient>
-        <linearGradient id={gRight} x1="42" y1="16" x2="24" y2="44" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={GOLD.mid} />
-          <stop offset="55%" stopColor={GOLD.dark} />
-          <stop offset="100%" stopColor={GOLD.shadow} />
-        </linearGradient>
-      </defs>
-
-      {/* Top face */}
-      <path
-        d="M24 7.5 L37 14.25 L24 15.75 L11 14.25 Z"
-        fill={`url(#${gTop})`}
-        stroke={GOLD.edge}
-        strokeWidth="0.35"
-        strokeOpacity="0.25"
-        strokeLinejoin="round"
-      />
-      {/* Left face */}
-      <path
-        d="M11 14.25 L24 15.75 L24 42.5 L7.5 35.25 Z"
-        fill={`url(#${gLeft})`}
-        stroke={GOLD.edge}
-        strokeWidth="0.4"
-        strokeOpacity="0.3"
-        strokeLinejoin="round"
-      />
-      {/* Right face */}
-      <path
-        d="M37 14.25 L24 15.75 L24 42.5 L40.5 35.25 Z"
-        fill={`url(#${gRight})`}
-        stroke={GOLD.edge}
-        strokeWidth="0.4"
-        strokeOpacity="0.3"
-        strokeLinejoin="round"
-      />
-
-      {/* Fold creases from corner apex */}
-      <path
-        d="M11 14.25 L24 15.75 L37 14.25 M24 15.75 L24 42.5"
-        stroke={GOLD.highlight}
-        strokeWidth="0.45"
-        strokeOpacity="0.4"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M7.5 35.25 L24 42.5 L40.5 35.25"
-        stroke={GOLD.edge}
-        strokeWidth="0.45"
-        strokeOpacity="0.35"
-        strokeLinejoin="round"
-      />
-
-      {/* SVP — centered on each face */}
-      <text
-        x="24"
-        y="12.9"
-        textAnchor="middle"
-        dominantBaseline="central"
-        fontSize="9.5"
-        {...letterStyle}
-      >
-        V
-      </text>
-      <text
-        x="16.6"
-        y="27"
-        textAnchor="middle"
-        dominantBaseline="central"
-        fontSize="9.5"
-        transform="rotate(-27 16.6 27)"
-        {...letterStyle}
-      >
-        S
-      </text>
-      <text
-        x="31.4"
-        y="27"
-        textAnchor="middle"
-        dominantBaseline="central"
-        fontSize="9.5"
-        transform="rotate(27 31.4 27)"
-        {...letterStyle}
-      >
-        P
-      </text>
-    </svg>
+      width={CUBE.width}
+      height={CUBE.height}
+      className={cn("w-auto shrink-0", className)}
+      style={{ height: size }}
+    />
   );
 }
 
@@ -213,7 +95,7 @@ export function BrandLogo({
     return <BrandMark size={32} className={className} />;
   }
 
-  const markSize = variant === "footer" ? 44 : 38;
+  const markSize = variant === "footer" ? 52 : 42;
 
   return (
     <span
