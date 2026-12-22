@@ -50,7 +50,7 @@ const STEPS = [
     id: "configure",
     number: "03",
     label: "Configure your box",
-    hint: "Dimensions, print and run size",
+    hint: "See it in 3D, then send the spec",
   },
 ];
 

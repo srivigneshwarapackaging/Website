@@ -1,0 +1,646 @@
+import {
+  AmbientLight,
+  BoxGeometry,
+  BufferGeometry,
+  CanvasTexture,
+  Color,
+  DirectionalLight,
+  Float32BufferAttribute,
+  Group,
+  HemisphereLight,
+  LineBasicMaterial,
+  LineSegments,
+  MathUtils,
+  Mesh,
+  MeshStandardMaterial,
+  PCFShadowMap,
+  PerspectiveCamera,
+  PlaneGeometry,
+  RepeatWrapping,
+  Scene,
+  ShadowMaterial,
+  SRGBColorSpace,
+  Vector3,
+  WebGLRenderer,
+} from "three";
+
+/**
+ * The Lab's 3D box. Plain three.js with no React in it.
+ *
+ * Everything is modelled in millimetres and scaled to fit the frame, so the
+ * proportions, the wall thickness and the flute spacing are all true to the
+ * size entered. Frames are drawn only while something is changing.
+ */
+
+export type BoxPly = "3" | "5" | "7" | "diecut";
+export type BoxPrint = "plain" | "one-color" | "multi-color";
+
+export interface BoxState {
+  length: number;
+  width: number;
+  height: number;
+  ply: BoxPly;
+  print: BoxPrint;
+  open: boolean;
+  wall: boolean;
+}
+
+export interface BoxLabels {
+  length: HTMLElement;
+  width: HTMLElement;
+  height: HTMLElement;
+}
+
+type Flute = "A" | "B" | "C" | "E";
+
+/** Typical board thickness, and the flutes from the outside in. */
+const WALLS: Record<BoxPly, { mm: number; flutes: Flute[] }> = {
+  "3": { mm: 3.8, flutes: ["C"] },
+  "5": { mm: 6.6, flutes: ["B", "C"] },
+  "7": { mm: 11.5, flutes: ["A", "B", "C"] },
+  diecut: { mm: 1.5, flutes: ["E"] },
+};
+
+/** Waves per texture tile and relative depth. One tile covers 31.25 mm. */
+const FLUTES: Record<Flute, { waves: number; depth: number }> = {
+  A: { waves: 3, depth: 4.7 },
+  B: { waves: 5, depth: 2.8 },
+  C: { waves: 4, depth: 3.8 },
+  E: { waves: 9, depth: 1.5 },
+};
+const EDGE_TILE = 31.25;
+const KRAFT_TILE = 220;
+
+const REST = { yaw: -0.62, pitch: 0.42 };
+const WALL_VIEW = { yaw: -0.3, pitch: 0.62 };
+
+function canvas(width: number, height: number) {
+  const el = document.createElement("canvas");
+  el.width = width;
+  el.height = height;
+  const ctx = el.getContext("2d");
+  if (!ctx) throw new Error("2D canvas unavailable");
+  return { el, ctx };
+}
+
+function kraftTexture() {
+  const { el, ctx } = canvas(512, 512);
+  ctx.fillStyle = "#c9a073";
+  ctx.fillRect(0, 0, 512, 512);
+  // Paper fibres: short strokes, wrapped at the edges so the tile is seamless.
+  for (let i = 0; i < 5200; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const angle = Math.random() * Math.PI;
+    const len = 2 + Math.random() * 9;
+    ctx.strokeStyle =
+      Math.random() > 0.5
+        ? `rgba(255,232,200,${Math.random() * 0.16})`
+        : `rgba(92,56,22,${Math.random() * 0.13})`;
+    ctx.lineWidth = 0.5 + Math.random() * 0.7;
+    for (const dx of [0, x < 12 ? 512 : -512]) {
+      for (const dy of [0, y < 12 ? 512 : -512]) {
+        ctx.beginPath();
+        ctx.moveTo(x + dx, y + dy);
+        ctx.lineTo(x + dx + Math.cos(angle) * len, y + dy + Math.sin(angle) * len);
+        ctx.stroke();
+      }
+    }
+  }
+  const texture = new CanvasTexture(el);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+/** The cut edge of the board. `waves` is the end-on view, otherwise side-on. */
+function edgeTexture(flutes: Flute[], waves: boolean) {
+  const H = 192;
+  const W = 768;
+  const { el, ctx } = canvas(W, H);
+  ctx.fillStyle = "#4c3017";
+  ctx.fillRect(0, 0, W, H);
+
+  const liner = H * (flutes.length === 1 ? 0.13 : flutes.length === 2 ? 0.085 : 0.06);
+  const total = flutes.reduce((sum, f) => sum + FLUTES[f].depth, 0);
+  const room = H - liner * (flutes.length + 1);
+  let y = 0;
+  const drawLiner = () => {
+    ctx.fillStyle = "#d9b588";
+    ctx.fillRect(0, y, W, liner);
+    ctx.fillStyle = "rgba(80,48,18,0.35)";
+    ctx.fillRect(0, y + liner - 1.5, W, 1.5);
+    y += liner;
+  };
+
+  drawLiner();
+  for (const id of flutes) {
+    const depth = (FLUTES[id].depth / total) * room;
+    if (waves) {
+      const stroke = Math.max(7, liner * 0.8);
+      const amp = (depth - stroke * 0.7) / 2;
+      const mid = y + depth / 2;
+      ctx.beginPath();
+      for (let x = -8; x <= W + 8; x += 2) {
+        const py = mid + Math.sin((x / W) * Math.PI * 2 * FLUTES[id].waves) * amp;
+        if (x === -8) ctx.moveTo(x, py);
+        else ctx.lineTo(x, py);
+      }
+      ctx.lineWidth = stroke;
+      ctx.strokeStyle = "#c2925c";
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#a87b49";
+      ctx.fillRect(0, y, W, depth);
+    }
+    y += depth;
+    drawLiner();
+  }
+
+  const texture = new CanvasTexture(el);
+  texture.wrapS = RepeatWrapping;
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+function drawArrow(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + s * 0.5, y + s * 0.55);
+  ctx.lineTo(x + s * 0.2, y + s * 0.55);
+  ctx.lineTo(x + s * 0.2, y + s * 1.25);
+  ctx.lineTo(x - s * 0.2, y + s * 1.25);
+  ctx.lineTo(x - s * 0.2, y + s * 0.55);
+  ctx.lineTo(x - s * 0.5, y + s * 0.55);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function printTexture(print: BoxPrint, w: number, h: number, font: string, logo: boolean) {
+  const k = 1024 / Math.max(w, h);
+  const W = Math.max(32, Math.round(w * k));
+  const H = Math.max(32, Math.round(h * k));
+  const { el, ctx } = canvas(W, H);
+  const unit = Math.min(W, H);
+  const words = (text: string, cx: number, cy: number, maxW: number, maxH: number) => {
+    let size = maxH;
+    ctx.font = `700 ${size}px ${font}`;
+    size *= Math.min(1, maxW / ctx.measureText(text).width);
+    ctx.font = `700 ${size}px ${font}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, cx, cy);
+  };
+
+  if (print === "one-color") {
+    ctx.fillStyle = "rgba(38,28,20,0.86)";
+    if (logo) words("YOUR LOGO", W / 2, H * 0.46, W * 0.66, unit * 0.2);
+    const s = unit * 0.12;
+    const x = W - unit * 0.14;
+    const y = H - unit * 0.3;
+    drawArrow(ctx, x - s * 1.25, y, s);
+    drawArrow(ctx, x, y, s);
+    ctx.fillRect(x - s * 1.85, y + s * 1.45, s * 2.45, s * 0.13);
+  } else {
+    // Full-colour artwork: a solid panel with a two-colour base.
+    ctx.fillStyle = "rgba(20,74,72,0.95)";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#e0a03c";
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    ctx.lineTo(0, H * 0.72);
+    ctx.lineTo(W, H * 0.56);
+    ctx.lineTo(W, H);
+    ctx.fill();
+    ctx.fillStyle = "#c4552d";
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    ctx.lineTo(0, H * 0.88);
+    ctx.lineTo(W, H * 0.76);
+    ctx.lineTo(W, H);
+    ctx.fill();
+    ctx.fillStyle = "#f7efe2";
+    if (logo) words("YOUR BRAND", W / 2, H * 0.36, W * 0.7, unit * 0.2);
+  }
+  const texture = new CanvasTexture(el);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: BoxState, options: {
+  reducedMotion: boolean;
+  font: string;
+  onLost: () => void;
+}) {
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  const dom = renderer.domElement;
+  dom.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
+  dom.setAttribute("aria-hidden", "true");
+  host.prepend(dom);
+
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(26, 1, 0.01, 40);
+  const turn = new Group(); // yaw
+  const box = new Group(); // millimetres, scaled to fit
+  turn.add(box);
+  scene.add(turn);
+
+  scene.add(new AmbientLight(0xffffff, 0.55), new HemisphereLight(0xffffff, 0xd9b991, 1.15));
+  const sun = new DirectionalLight(0xfff4e4, 2.5);
+  sun.position.set(-2.4, 4.2, 3.4);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.radius = 5;
+  sun.shadow.normalBias = 0.012;
+  Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 0.5, far: 12 });
+  scene.add(sun);
+
+  const ground = new Mesh(new PlaneGeometry(12, 12), new ShadowMaterial({ opacity: 0.2, color: 0x3a2411 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const kraft = kraftTexture();
+  kraft.anisotropy = anisotropy;
+  const face = new MeshStandardMaterial({ map: kraft, roughness: 0.94 });
+  const ends = new MeshStandardMaterial({ roughness: 1 });
+  const sides = new MeshStandardMaterial({ roughness: 1 });
+  const tapeMaterial = new MeshStandardMaterial({
+    color: new Color("#b98a55"), roughness: 0.38, transparent: true, opacity: 0.82,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+  const inkMaterials = [0, 1].map(() => new MeshStandardMaterial({
+    roughness: 0.85, transparent: true,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  }));
+  const lineMaterial = new LineBasicMaterial({ color: 0x8b5a2b, transparent: true, opacity: 0.75 });
+  const lines = new LineSegments(new BufferGeometry(), lineMaterial);
+  lines.frustumCulled = false;
+
+  let target: BoxState = { ...initial };
+  const now = {
+    l: 1, w: 1, h: 1, t: 1,
+    open: options.reducedMotion ? Number(initial.open) : 1,
+    wall: Number(initial.wall),
+    yaw: options.reducedMotion ? REST.yaw : REST.yaw - 0.9,
+    pitch: REST.pitch,
+  };
+  const goal = { yaw: REST.yaw, pitch: REST.pitch };
+
+  /** Impossible shapes are drawn as the nearest sensible one, never as a sliver. */
+  const goalSize = () => {
+    const raw = [target.length, target.width, target.height].map((n) => (Number.isFinite(n) && n > 0 ? n : 1));
+    const max = Math.max(...raw);
+    const [l, w, h] = raw.map((n) => Math.max(n, max * 0.06));
+    return { l, w, h, t: Math.min(WALLS[target.ply].mm, Math.min(l, w, h) * 0.12) };
+  };
+  Object.assign(now, goalSize());
+
+  let flaps: { pivot: Group; axis: "x" | "z"; closed: number; opened: number; order: number }[] = [];
+  let wallPoint = new Vector3();
+  let wallPivot: Group = box;
+  let tape: Mesh[] = [];
+
+  const panel = (w: number, h: number, t: number) => {
+    const geometry = new BoxGeometry(w, h, t);
+    const uv = geometry.attributes.uv;
+    // Vertex order is +x, -x, +y, -y, +z, -z, four each.
+    for (let i = 0; i < 24; i++) {
+      const side = Math.floor(i / 4);
+      const u = uv.getX(i);
+      const v = uv.getY(i);
+      if (side < 2) uv.setXY(i, (v * h) / EDGE_TILE, u);
+      else if (side < 4) uv.setXY(i, (u * w) / EDGE_TILE, v);
+      else uv.setXY(i, (u * w) / KRAFT_TILE, (v * h) / KRAFT_TILE);
+    }
+    const mesh = new Mesh(geometry, [sides, sides, ends, ends, face, face]);
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  };
+
+  const add = (parent: Group, mesh: Mesh, x: number, y: number, z: number, ry = 0, rx = 0) => {
+    mesh.position.set(x, y, z);
+    mesh.rotation.set(rx, ry, 0);
+    parent.add(mesh);
+    return mesh;
+  };
+
+  const rebuild = () => {
+    box.traverse((node) => {
+      if (node instanceof Mesh) node.geometry.dispose();
+    });
+    box.clear();
+    flaps = [];
+    tape = [];
+    const { l, w, h, t } = now;
+    const mailer = target.ply === "diecut";
+    const inner = w - 2 * t;
+
+    add(box, panel(l - 2 * t, inner, t), 0, t / 2, 0, 0, -Math.PI / 2);
+    const frontH = h - t;
+    const sideH = mailer ? h - t : h - 2 * t;
+    add(box, panel(l, frontH, t), 0, frontH / 2, w / 2 - t / 2);
+    add(box, panel(l, frontH, t), 0, frontH / 2, -(w / 2 - t / 2), Math.PI);
+    add(box, panel(inner, sideH, t), l / 2 - t / 2, sideH / 2, 0, Math.PI / 2);
+    add(box, panel(inner, sideH, t), -(l / 2 - t / 2), sideH / 2, 0, -Math.PI / 2);
+
+    const flap = (
+      parent: Group, at: [number, number, number], width: number, len: number,
+      axis: "x" | "z", closed: number, opened: number, order: number
+    ) => {
+      const pivot = new Group();
+      pivot.position.set(...at);
+      const mesh = panel(width, len + t / 2, t);
+      add(pivot, mesh, 0, len / 2 - t / 4, 0, axis === "z" ? Math.PI / 2 : 0);
+      parent.add(pivot);
+      flaps.push({ pivot, axis, closed, opened, order });
+      return pivot;
+    };
+    const q = Math.PI / 2;
+
+    if (mailer) {
+      const lid = flap(box, [0, h - t / 2, -(w / 2 - t / 2)], l, w - t / 2, "x", q, -0.3, 0);
+      flap(lid, [0, w - 2 * t, 0], l - 2.4 * t, Math.min(h * 0.7, w * 0.4), "x", q, 0.5, 0);
+      wallPivot = box;
+      wallPoint = new Vector3(l * 0.3, h - t, w / 2 - t / 2);
+    } else {
+      const major = w / 2 - t / 2 - Math.max(0.3, t * 0.06);
+      const minor = Math.min(w / 2, l / 2 - t) - t / 2;
+      const zHinge = w / 2 - t / 2;
+      const front = flap(box, [0, h - t / 2, zHinge], l, major, "x", -q, 0.62, 0);
+      flap(box, [0, h - t / 2, -zHinge], l, major, "x", q, -0.42, 0);
+      flap(box, [l / 2 - t / 2, h - 1.5 * t, 0], inner - t * 0.2, minor, "z", q, -0.5, 1);
+      flap(box, [-(l / 2 - t / 2), h - 1.5 * t, 0], inner - t * 0.2, minor, "z", -q, 0.5, 1);
+      wallPivot = front;
+      wallPoint = new Vector3(l * 0.3, major, 0);
+
+      const tw = Math.min(48, w * 0.24);
+      const drop = Math.min(60, h * 0.3);
+      const strip = (tapeW: number, tapeH: number) => {
+        const mesh = new Mesh(new PlaneGeometry(tapeW, tapeH), tapeMaterial);
+        mesh.receiveShadow = true;
+        tape.push(mesh);
+        return mesh;
+      };
+      const lift = Math.max(0.15, t * 0.04);
+      add(box, strip(l + 2 * lift, tw), 0, h + lift, 0, 0, -q);
+      add(box, strip(tw, drop), l / 2 + lift, h - drop / 2 + lift, 0, q);
+      add(box, strip(tw, drop), -(l / 2 + lift), h - drop / 2 + lift, 0, -q);
+    }
+
+    if (target.print !== "plain") {
+      const lift = Math.max(0.1, t * 0.03);
+      const ink = (width: number, i: number) => {
+        const mesh = new Mesh(new PlaneGeometry(width, frontH), inkMaterials[i]);
+        mesh.receiveShadow = true;
+        return mesh;
+      };
+      add(box, ink(l, 0), 0, frontH / 2, w / 2 + lift);
+      add(box, ink(l, 0), 0, frontH / 2, -(w / 2 + lift), Math.PI);
+      add(box, ink(w, 1), l / 2 + lift, frontH / 2, 0, q);
+      add(box, ink(w, 1), -(l / 2 + lift), frontH / 2, 0, -q);
+    }
+    box.add(lines);
+  };
+
+  let printKey = "";
+  const reprint = () => {
+    const { l, w, h } = goalSize();
+    const key = target.print === "plain" ? "plain" : [target.print, l, w, h].join();
+    if (key === printKey) return;
+    printKey = key;
+    inkMaterials.forEach((material, i) => {
+      const old = material.map;
+      material.map = key === "plain" ? null : printTexture(target.print, i ? w : l, h, options.font, i === 0);
+      if (!old !== !material.map) material.needsUpdate = true;
+      old?.dispose();
+    });
+  };
+
+  const edges = () => {
+    const { flutes } = WALLS[target.ply];
+    for (const [material, waves] of [[ends, true], [sides, false]] as const) {
+      const old = material.map;
+      material.map = edgeTexture(flutes, waves);
+      material.map.anisotropy = anisotropy;
+      if (!old) material.needsUpdate = true;
+      old?.dispose();
+    }
+  };
+
+  const point = new Vector3();
+  const place = (el: HTMLElement, at: [number, number, number], push: [number, number], show: boolean) => {
+    point.set(...at);
+    box.localToWorld(point).project(camera);
+    const x = ((point.x + 1) / 2) * host.clientWidth + push[0];
+    const y = ((1 - point.y) / 2) * host.clientHeight + push[1];
+    const halfW = el.offsetWidth / 2 + 6;
+    const cx = MathUtils.clamp(x, halfW, Math.max(halfW, host.clientWidth - halfW));
+    const cy = MathUtils.clamp(y, 16, Math.max(16, host.clientHeight - 16));
+    el.style.opacity = show ? "1" : "0";
+    return { el, cx, cy, halfW };
+  };
+  const put = (el: HTMLElement, cx: number, cy: number) => {
+    el.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px) translate(-50%, -50%)`;
+  };
+
+  const draw = () => {
+    const { l, w, h } = now;
+    const smooth = (v: number) => v * v * (3 - 2 * v);
+    for (const f of flaps) {
+      // Order 0 lifts first and lands last, as real flaps do.
+      const part = MathUtils.clamp(f.order === 0 ? now.open / 0.75 : (now.open - 0.25) / 0.75, 0, 1);
+      f.pivot.rotation[f.axis] = MathUtils.lerp(f.closed, f.opened, smooth(part));
+    }
+    const sealed = 1 - MathUtils.clamp(now.open / 0.06, 0, 1);
+    tapeMaterial.opacity = 0.82 * sealed;
+    for (const strip of tape) strip.visible = sealed > 0.01;
+
+    // Frame the box plus whatever the flaps add to it.
+    const reach = target.ply === "diecut" ? w * 0.95 : w * 0.42;
+    const tall = h + reach * now.open;
+    const spread = target.ply === "diecut" ? 0 : Math.min(w, l) * 0.42 * now.open;
+    const radius = Math.hypot(l + spread, w + spread, tall) / 2;
+    const scale = 1 / radius;
+    box.scale.setScalar(scale);
+    turn.rotation.y = now.yaw;
+    turn.updateMatrixWorld(true);
+
+    const aspect = camera.aspect;
+    const half = MathUtils.degToRad(camera.fov / 2);
+    // Narrow frames need more margin, or the height label covers the box.
+    const margin = 1.08 + MathUtils.clamp((1.6 - aspect) * 0.35, 0, 0.2);
+    const fit = margin / Math.sin(Math.min(half, Math.atan(Math.tan(half) * aspect)));
+    const centre = new Vector3(0, (tall / 2) * scale, 0);
+    const close = wallPivot.localToWorld(wallPoint.clone());
+    const near = Math.max((now.t * scale * 6.5) / Math.tan(half), 0.05);
+    const z = smooth(now.wall);
+    const look = centre.lerp(close, z);
+    // Interpolate distance geometrically so the zoom feels even.
+    const distance = Math.exp(MathUtils.lerp(Math.log(fit), Math.log(near), z));
+    camera.near = Math.min(0.2, distance / 20);
+    camera.updateProjectionMatrix();
+    camera.position.set(0, Math.sin(now.pitch), Math.cos(now.pitch)).multiplyScalar(distance).add(look);
+    camera.lookAt(look);
+    camera.updateMatrixWorld();
+
+    // Dimension lines sit on whichever edges face the viewer.
+    const cos = Math.cos(now.yaw);
+    const sin = Math.sin(now.yaw);
+    const sz = cos >= 0 ? 1 : -1;
+    const sx = -sin >= 0 ? 1 : -1;
+    const gap = radius * 0.09;
+    const tick = radius * 0.035;
+    const zl = sz * (w / 2 + gap);
+    const xw = sx * (l / 2 + gap);
+    // Of the two silhouette corners, take the one on the left of the screen.
+    const cornerA = [-sx * (l / 2), sz * (w / 2)];
+    const cornerB = [sx * (l / 2), -sz * (w / 2)];
+    const screenX = (c: number[]) => c[0] * cos + c[1] * sin;
+    const c = screenX(cornerA) < screenX(cornerB) ? cornerA : cornerB;
+    const hx = c[0] - gap * cos;
+    const hz = c[1] - gap * sin;
+    const y = radius * 0.004;
+    const attribute = lines.geometry.getAttribute("position");
+    const values = [
+      -l / 2, y, zl, l / 2, y, zl, -l / 2, y, zl - tick, -l / 2, y, zl + tick, l / 2, y, zl - tick, l / 2, y, zl + tick,
+      xw, y, -w / 2, xw, y, w / 2, xw - tick, y, -w / 2, xw + tick, y, -w / 2, xw - tick, y, w / 2, xw + tick, y, w / 2,
+      hx, y, hz, hx, h, hz,
+      hx - tick * cos, y, hz - tick * sin, hx + tick * cos, y, hz + tick * sin,
+      hx - tick * cos, h, hz - tick * sin, hx + tick * cos, h, hz + tick * sin,
+    ];
+    if (attribute) {
+      (attribute.array as Float32Array).set(values);
+      attribute.needsUpdate = true;
+    } else {
+      lines.geometry.setAttribute("position", new Float32BufferAttribute(values, 3));
+    }
+    const dims = now.wall < 0.05;
+    lines.visible = dims;
+    const a = place(labels.length, [0, y, zl], [0, 15], dims && Math.abs(cos) > 0.2);
+    const b = place(labels.width, [xw, y, 0], [0, 15], dims && Math.abs(sin) > 0.2);
+    const e = place(labels.height, [hx, h / 2, hz], [-(labels.height.offsetWidth / 2 + 7), 0], dims);
+    // On a narrow box the two base labels would collide: part them evenly.
+    const overlap = a.halfW + b.halfW - Math.abs(a.cx - b.cx);
+    if (overlap > 0 && Math.abs(a.cy - b.cy) < 24) {
+      const side = a.cx <= b.cx ? -1 : 1;
+      a.cx += (side * overlap) / 2;
+      b.cx -= (side * overlap) / 2;
+    }
+    for (const spot of [a, b, e]) put(spot.el, spot.cx, spot.cy);
+    renderer.render(scene, camera);
+  };
+
+  let frame = 0;
+  let last = 0;
+  let visible = true;
+  let dirty = true;
+  const step = (time: number) => {
+    frame = 0;
+    const dt = last ? Math.min((time - last) / 1000, 0.05) : 1 / 60;
+    last = time;
+    const size = goalSize();
+    let moving = false;
+    const ease = (key: keyof typeof now, to: number, rate: number, epsilon: number) => {
+      const delta = to - now[key];
+      if (delta === 0) return false;
+      if (options.reducedMotion || Math.abs(delta) < epsilon) now[key] = to;
+      else {
+        now[key] += delta * (1 - Math.exp(-rate * dt));
+        moving = true;
+      }
+      return true;
+    };
+    const resized = [
+      ease("l", size.l, 9, size.l * 0.001), ease("w", size.w, 9, size.w * 0.001),
+      ease("h", size.h, 9, size.h * 0.001), ease("t", size.t, 9, size.t * 0.002),
+    ].some(Boolean);
+    ease("open", Number(target.open || target.wall), 3.6, 0.002);
+    ease("wall", Number(target.wall), 3.4, 0.002);
+    ease("yaw", goal.yaw, 10, 0.0005);
+    ease("pitch", goal.pitch, 10, 0.0005);
+    if (resized || dirty) rebuild();
+    dirty = false;
+    draw();
+    if (moving) request();
+    else last = 0;
+  };
+  const request = () => {
+    if (!frame && visible) frame = requestAnimationFrame(step);
+  };
+
+  const resize = () => {
+    const { clientWidth, clientHeight } = host;
+    if (!clientWidth || !clientHeight) return;
+    renderer.setSize(clientWidth, clientHeight, false);
+    camera.aspect = clientWidth / clientHeight;
+    request();
+  };
+  const resizer = new ResizeObserver(resize);
+  resizer.observe(host);
+  const watcher = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (visible) request();
+  });
+  watcher.observe(host);
+  const lost = (event: Event) => {
+    event.preventDefault();
+    options.onLost();
+  };
+  dom.addEventListener("webglcontextlost", lost);
+
+  edges();
+  reprint();
+  resize();
+
+  return {
+    update(next: BoxState) {
+      const previous = target;
+      target = { ...next };
+      if (previous.ply !== next.ply) edges();
+      reprint();
+      if (previous.ply !== next.ply || previous.print !== next.print) dirty = true;
+      if (previous.wall !== next.wall) {
+        // Come round to the front by the shortest way.
+        const view = next.wall ? WALL_VIEW : REST;
+        const full = Math.PI * 2;
+        goal.yaw = view.yaw + Math.round((goal.yaw - view.yaw) / full) * full;
+        goal.pitch = view.pitch;
+      }
+      request();
+    },
+    turnBy(yaw: number, pitch: number) {
+      goal.yaw += yaw;
+      goal.pitch = MathUtils.clamp(goal.pitch + pitch, 0.06, 1.35);
+      request();
+    },
+    dispose() {
+      if (frame) cancelAnimationFrame(frame);
+      visible = false;
+      resizer.disconnect();
+      watcher.disconnect();
+      dom.removeEventListener("webglcontextlost", lost);
+      box.traverse((node) => {
+        if (node instanceof Mesh) node.geometry.dispose();
+      });
+      lines.geometry.dispose();
+      ground.geometry.dispose();
+      ground.material.dispose();
+      for (const material of [face, ends, sides, tapeMaterial, ...inkMaterials]) {
+        material.map?.dispose();
+        material.dispose();
+      }
+      lineMaterial.dispose();
+      sun.dispose();
+      renderer.dispose();
+      dom.remove();
+    },
+  };
+}
+
+export type BoxSceneHandle = ReturnType<typeof createBoxScene>;

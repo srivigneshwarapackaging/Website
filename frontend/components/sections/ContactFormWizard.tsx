@@ -20,6 +20,7 @@ import {
   PLY_OPTIONS,
   type ContactInput,
 } from "@/shared/validation/contact";
+import { useBoxSpecStore } from "@/store/useBoxSpecStore";
 
 type FormState = {
   ply: ContactInput["ply"] | "";
@@ -75,10 +76,13 @@ export function ContactFormWizard({
   supportEmail: string;
   supportPhone: string;
 }) {
+  // Set when the visitor arrives from the Lab with a box already configured.
+  const spec = useBoxSpecStore((store) => store.spec);
+  const setSpec = useBoxSpecStore((store) => store.setSpec);
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormState>({
-    ply: "",
-    message: "",
+    ply: spec?.ply ?? "",
+    message: spec?.message ?? "",
     company: "",
     email: "",
   });
@@ -126,6 +130,7 @@ export function ContactFormWizard({
         body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error("Failed");
+      setSpec(null);
       onSent(form.email.trim());
     } catch {
       setSubmitError("We could not send your enquiry. Please try again.");
@@ -185,6 +190,11 @@ export function ContactFormWizard({
                 <p className="mt-1 text-sm text-stone-500">
                   Where should we send your quote?
                 </p>
+                {spec && (
+                  <p className="mt-4 rounded-[10px] border border-copper/30 bg-copper/[0.06] px-4 py-3 text-sm text-text-primary">
+                    Your box specification from the Lab is filled in. You can edit it in the next step.
+                  </p>
+                )}
               </div>
               <input type="text" name="website" className="hidden" tabIndex={-1} autoComplete="off" />
               <WizardField
@@ -247,7 +257,7 @@ export function ContactFormWizard({
                   id="wizard-specs"
                   value={form.message}
                   onChange={(e) => setForm({ ...form, message: e.target.value })}
-                  rows={4}
+                  rows={spec ? 7 : 4}
                   placeholder=" "
                   className={`${inputClass} resize-none`}
                 />

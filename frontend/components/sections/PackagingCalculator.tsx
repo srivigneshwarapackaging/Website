@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Eyebrow } from "@/components/design-system/Eyebrow";
+import { BoxStage } from "@/components/lab/BoxStage";
+import { useBoxSpecStore } from "@/store/useBoxSpecStore";
 
 /**
  * Build your box — §20 / §21
  * Controls on the left, live specification on the right. Numbers ease to their
- * new value rather than snapping. The only outcome is a real WhatsApp message
- * with the configuration pre-filled — no simulated "quote sent" state.
+ * new value rather than snapping. The configuration leaves two ways, both real:
+ * a pre-filled WhatsApp message, or the quote form with the spec filled in.
  */
 
 export type UnitType = "mm" | "cm" | "inches";
@@ -29,7 +32,7 @@ type PrintKey = "plain" | "one-color" | "multi-color";
 
 const PLY_DETAILS: Record<
   PlyKey,
-  { label: string; short: string; desc: string; maxWeight: string; burstStrength: string }
+  { label: string; short: string; desc: string; maxWeight: string; burstStrength: string; wall: string }
 > = {
   "3": {
     label: "3-ply single wall",
@@ -37,6 +40,7 @@ const PLY_DETAILS: Record<
     desc: "Lightweight goods, e-commerce parcels, apparel.",
     maxWeight: "15 kg",
     burstStrength: "150–200 psi",
+    wall: "2 liners, 1 flute, about 4 mm",
   },
   "5": {
     label: "5-ply double wall",
@@ -44,6 +48,7 @@ const PLY_DETAILS: Record<
     desc: "Heavy-duty protection for FMCG, electronics, appliances.",
     maxWeight: "45 kg",
     burstStrength: "250–350 psi",
+    wall: "3 liners, 2 flutes, about 7 mm",
   },
   "7": {
     label: "7-ply triple wall",
@@ -51,6 +56,7 @@ const PLY_DETAILS: Record<
     desc: "High compression for industrial export and auto components.",
     maxWeight: "120 kg",
     burstStrength: "450+ psi",
+    wall: "4 liners, 3 flutes, about 11 mm",
   },
   diecut: {
     label: "Custom die-cut",
@@ -58,6 +64,7 @@ const PLY_DETAILS: Record<
     desc: "Mailer boxes, display trays and custom inserts.",
     maxWeight: "Custom",
     burstStrength: "Variable",
+    wall: "2 liners, 1 fine flute, about 1.5 mm",
   },
 };
 
@@ -101,6 +108,22 @@ function useEasedNumber(target: number, enabled: boolean) {
   return enabled ? value : target;
 }
 
+const WIDE = "(min-width: 1024px)";
+function subscribeWide(onChange: () => void) {
+  const query = window.matchMedia(WIDE);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+/** Two-column layout or not. The box is drawn once, in whichever slot shows. */
+function useWide() {
+  return useSyncExternalStore(
+    subscribeWide,
+    () => window.matchMedia(WIDE).matches,
+    () => true
+  );
+}
+
 function FieldLabel({ step, children }: { step: string; children: React.ReactNode }) {
   return (
     <span className="flex items-baseline gap-3 text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-text-muted">
@@ -120,6 +143,8 @@ export function PackagingCalculator({
   className?: string;
 }) {
   const reduced = useReducedMotion();
+  const wide = useWide();
+  const setSpec = useBoxSpecStore((store) => store.setSpec);
 
   const [unit, setUnit] = useState<UnitType>("mm");
   const [length, setLength] = useState(400);
@@ -158,31 +183,21 @@ export function PackagingCalculator({
     setUnit(next);
   };
 
+  const complete = length > 0 && width > 0 && height > 0;
+  const specText =
+    `Box type: ${PLY_DETAILS[ply].label}\n` +
+    `Dimensions: ${length} × ${width} × ${height} ${unit} (L × W × H)\n` +
+    `Volume: ~${volumeTarget.toFixed(1)} litres\n` +
+    `Printing: ${PRINT_OPTIONS.find((p) => p.id === printType)?.label}\n` +
+    `Quantity: ${quantity.toLocaleString("en-IN")} units`;
+
   const whatsappHref = useMemo(() => {
     const cleanPhone = phone.replace(/[^0-9]/g, "");
     const intro =
       whatsappMessage?.trim() ||
       "Hi Sri Vigneshwara Packaging, I'd like a quote for the following:";
-    const msg =
-      `${intro}\n\n` +
-      `Box type: ${PLY_DETAILS[ply].label}\n` +
-      `Dimensions: ${length} × ${width} × ${height} ${unit} (L × W × H)\n` +
-      `Volume: ~${volumeTarget.toFixed(1)} litres\n` +
-      `Printing: ${PRINT_OPTIONS.find((p) => p.id === printType)?.label}\n` +
-      `Quantity: ${quantity.toLocaleString("en-IN")} units`;
-    return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
-  }, [
-    phone,
-    whatsappMessage,
-    ply,
-    length,
-    width,
-    height,
-    unit,
-    volumeTarget,
-    printType,
-    quantity,
-  ]);
+    return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(`${intro}\n\n${specText}`)}`;
+  }, [phone, whatsappMessage, specText]);
 
   const dimensions: {
     label: string;
@@ -195,6 +210,62 @@ export function PackagingCalculator({
     { label: "Height", axis: "H", value: height, set: setHeight },
   ];
 
+  // Flat drawing: shown until the 3D box loads, and wherever it cannot.
+  const drawing = (
+    <svg
+      width="280"
+      height="200"
+      className="max-w-full"
+      viewBox="0 0 280 200"
+      aria-hidden
+    >
+      <g transform="translate(140, 104)">
+        {/* Top */}
+        <polygon
+          points={`0,${-previewH / 2} ${previewW / 2},${-previewH / 2 - previewD / 4} 0,${-previewH / 2 - previewD / 2} ${-previewW / 2},${-previewH / 2 - previewD / 4}`}
+          fill="#EFE3D2"
+          stroke="#8B5A2B"
+          strokeWidth="1.25"
+          strokeLinejoin="round"
+        />
+        {/* Left */}
+        <polygon
+          points={`${-previewW / 2},${-previewH / 2 - previewD / 4} 0,${-previewH / 2} 0,${previewH / 2} ${-previewW / 2},${previewH / 2 - previewD / 4}`}
+          fill="#C88A4E"
+          stroke="#8B5A2B"
+          strokeWidth="1.25"
+          strokeLinejoin="round"
+        />
+        {/* Right */}
+        <polygon
+          points={`0,${-previewH / 2} ${previewW / 2},${-previewH / 2 - previewD / 4} ${previewW / 2},${previewH / 2 - previewD / 4} 0,${previewH / 2}`}
+          fill="#D9AF83"
+          stroke="#8B5A2B"
+          strokeWidth="1.25"
+          strokeLinejoin="round"
+        />
+      </g>
+    </svg>
+  );
+
+  const stage = (
+    <BoxStage
+      length={lenMm}
+      width={widMm}
+      height={hgtMm}
+      ply={ply}
+      print={printType}
+      label={`Preview of a ${PLY_DETAILS[ply].label} box, ${length} by ${width} by ${height} ${unit}.`}
+      dimensionText={{
+        length: `L ${length} ${unit}`,
+        width: `W ${width} ${unit}`,
+        height: `H ${height} ${unit}`,
+      }}
+      wallNote={`${PLY_DETAILS[ply].short}: ${PLY_DETAILS[ply].wall}`}
+      fallback={drawing}
+    />
+  );
+
   return (
     <div className={cn("grid min-w-0 grid-cols-1 gap-14 lg:grid-cols-12 lg:gap-12", className)}>
       {/* Heading + controls */}
@@ -205,8 +276,10 @@ export function PackagingCalculator({
         </h2>
         <p className="mt-4 max-w-xl text-base leading-relaxed text-text-secondary">
           Set the dimensions, construction and run size. The specification
-          updates as you go, and goes straight to our team on WhatsApp.
+          updates as you go. Send it on WhatsApp or carry it into the quote form.
         </p>
+
+        <div className="mt-8 min-h-[300px] sm:min-h-[340px] lg:hidden">{!wide && stage}</div>
 
         <div className="mt-10 space-y-10">
           {/* 01 — Dimensions */}
@@ -256,8 +329,8 @@ export function PackagingCalculator({
                       type="number"
                       min={1}
                       inputMode="numeric"
-                      value={d.value}
-                      onChange={(e) => d.set(Number(e.target.value) || 0)}
+                      value={d.value || ""}
+                      onChange={(e) => d.set(Math.max(0, Number(e.target.value) || 0))}
                       className="w-full min-w-0 bg-transparent font-hero text-2xl font-bold tabular-nums text-text-primary outline-none"
                     />
                     <span className="text-[0.7rem] font-medium text-text-muted">
@@ -382,50 +455,13 @@ export function PackagingCalculator({
 
       {/* Live specification */}
       <div className="min-w-0 lg:col-span-5">
-        <div className="lg:sticky lg:top-28">
+        <div className="lg:sticky lg:top-24">
           <div className="rounded-[14px] border border-charcoal/10 bg-alabaster p-6 md:p-7">
             <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-text-muted">
               Live specification
             </p>
 
-            {/* Isometric proportion preview */}
-            <div className="mt-5 flex h-56 items-center justify-center rounded-[10px] border border-charcoal/10 bg-white">
-              <svg
-                width="280"
-                height="200"
-                className="max-w-full"
-                viewBox="0 0 280 200"
-                role="img"
-                aria-label={`Proportional preview of a ${length} by ${width} by ${height} ${unit} box`}
-              >
-                <g transform="translate(140, 104)">
-                  {/* Top */}
-                  <polygon
-                    points={`0,${-previewH / 2} ${previewW / 2},${-previewH / 2 - previewD / 4} 0,${-previewH / 2 - previewD / 2} ${-previewW / 2},${-previewH / 2 - previewD / 4}`}
-                    fill="#EFE3D2"
-                    stroke="#8B5A2B"
-                    strokeWidth="1.25"
-                    strokeLinejoin="round"
-                  />
-                  {/* Left */}
-                  <polygon
-                    points={`${-previewW / 2},${-previewH / 2 - previewD / 4} 0,${-previewH / 2} 0,${previewH / 2} ${-previewW / 2},${previewH / 2 - previewD / 4}`}
-                    fill="#C88A4E"
-                    stroke="#8B5A2B"
-                    strokeWidth="1.25"
-                    strokeLinejoin="round"
-                  />
-                  {/* Right */}
-                  <polygon
-                    points={`0,${-previewH / 2} ${previewW / 2},${-previewH / 2 - previewD / 4} ${previewW / 2},${previewH / 2 - previewD / 4} 0,${previewH / 2}`}
-                    fill="#D9AF83"
-                    stroke="#8B5A2B"
-                    strokeWidth="1.25"
-                    strokeLinejoin="round"
-                  />
-                </g>
-              </svg>
-            </div>
+            <div className="mt-5 hidden lg:block lg:min-h-[260px]">{wide && stage}</div>
 
             <dl className="mt-6 divide-y divide-charcoal/8">
               {[
@@ -463,25 +499,39 @@ export function PackagingCalculator({
               ))}
             </dl>
 
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group mt-7 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[10px] bg-copper px-6 text-[0.85rem] font-semibold text-white transition-colors duration-[250ms] hover:bg-copper-dark focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-copper"
-            >
-              Send this spec on WhatsApp
-              <span
-                aria-hidden
-                className="transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transform-none"
-              >
-                →
-              </span>
-            </a>
-
-            <p className="mt-3 text-center text-[0.7rem] leading-relaxed text-text-muted">
-              Opens WhatsApp with the configuration above already written out.
-              Nothing is sent until you press send.
-            </p>
+            {complete ? (
+              <>
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group mt-7 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[10px] bg-copper px-6 text-[0.85rem] font-semibold text-white transition-colors duration-[250ms] hover:bg-copper-dark focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-copper"
+                >
+                  Send this spec on WhatsApp
+                  <span
+                    aria-hidden
+                    className="transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transform-none"
+                  >
+                    →
+                  </span>
+                </a>
+                <Link
+                  href="/contact"
+                  onClick={() => setSpec({ ply, message: specText })}
+                  className="mt-2 flex min-h-[48px] w-full items-center justify-center rounded-[10px] border border-charcoal/15 bg-white px-6 text-[0.85rem] font-semibold text-text-primary transition-colors duration-[250ms] hover:border-copper hover:text-copper focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-copper"
+                >
+                  Use this spec in the quote form
+                </Link>
+                <p className="mt-3 text-center text-[0.75rem] leading-relaxed text-text-muted">
+                  Both open with the configuration above already written out.
+                  Nothing is sent until you press send.
+                </p>
+              </>
+            ) : (
+              <p role="status" className="mt-7 text-center text-[0.85rem] leading-relaxed text-text-secondary">
+                Enter a length, width and height to send this specification.
+              </p>
+            )}
           </div>
         </div>
       </div>
