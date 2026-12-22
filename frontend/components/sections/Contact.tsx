@@ -14,7 +14,7 @@ import { whatsappUrl } from "@/lib/whatsapp";
 import { useBoxSpecStore } from "@/store/useBoxSpecStore";
 
 const FormSpace = () => (
-  <div role="status" className="min-h-[860px]">
+  <div role="status" className="min-h-[560px]">
     <span className="sr-only">Loading the form</span>
   </div>
 );
@@ -71,7 +71,7 @@ export function ContactSection({ data, showIntro = true }: { data: ContactConten
       )}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2 rounded-[24px] bg-white p-2 shadow-[0_24px_60px_-30px_rgba(80,50,20,0.35)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:p-3">
-        <div className="h-[300px] overflow-clip rounded-[18px] bg-[#f3ece1] sm:h-[400px] lg:h-auto lg:min-h-[640px]">
+        <div className="h-[300px] overflow-clip rounded-[18px] bg-[#f3ece1] sm:h-[400px] lg:h-auto lg:min-h-[560px]">
           {/* Follows along, so the box is in view beside whichever field changes it. */}
           <div className="relative h-full lg:sticky lg:top-[84px] lg:h-[min(100%,calc(100svh-100px))]">
             <NameBox enquiry={enquiry} sent={sent} />
@@ -85,7 +85,7 @@ export function ContactSection({ data, showIntro = true }: { data: ContactConten
           </div>
         </div>
 
-        <div className="px-3 pb-6 pt-7 sm:px-8 sm:pt-9 lg:px-10 lg:pb-9">
+        <div className="px-3 pb-5 pt-6 sm:px-8 sm:pb-7 sm:pt-7 lg:px-9">
           {sent ? (
             <div className="flex h-full min-h-[340px] flex-col justify-center">
               <span className="flex size-14 items-center justify-center rounded-full bg-eco-deep text-white">
@@ -116,10 +116,10 @@ export function ContactSection({ data, showIntro = true }: { data: ContactConten
             </div>
           ) : (
             <>
-              <h3 className="font-hero text-[clamp(1.6rem,2.2vw,2.1rem)] font-bold leading-[1.12] tracking-[-0.03em] text-text-primary">
+              <h3 className="font-hero text-balance text-[clamp(1.45rem,1.9vw,1.8rem)] font-bold leading-[1.12] tracking-[-0.03em] text-text-primary">
                 {data.infoHeadline}
               </h3>
-              <p className="mb-7 mt-2.5 max-w-[34rem] text-base leading-relaxed text-text-secondary">
+              <p className="mb-5 mt-2 max-w-[34rem] text-[0.95rem] leading-normal text-text-secondary">
                 {fromLab ? "Your box is filled in below. Change anything you like." : data.infoSubtext}
                 {!fromLab && (
                   <>
@@ -196,7 +196,7 @@ function Direct({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="group relative flex min-h-[132px] flex-col justify-between rounded-[18px] bg-white p-5 transition-colors duration-200 hover:bg-charcoal has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-copper">
+    <div className="group relative flex min-h-[108px] flex-col justify-between rounded-[18px] bg-white p-4 sm:p-5 transition-colors duration-200 hover:bg-charcoal has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-copper">
       <div className="flex items-start justify-between">
         <Icon size={22} strokeWidth={1.6} aria-hidden className="text-copper transition-colors duration-200 group-hover:text-copper-light" />
         {action ?? (

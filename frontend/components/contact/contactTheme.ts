@@ -22,6 +22,7 @@ export const contactTheme = defineTheme({
     "--color-background-surface": "#FFFFFF",
     "--color-background-card": "#FFFFFF",
     "--color-background-muted": "#ECE7DF",
+    "--color-neutral": "#ECE7DF",
     "--color-track": "#DDD5CA",
     "--color-border": "rgba(23, 23, 23, 0.1)",
     "--color-border-emphasized": "rgba(23, 23, 23, 0.2)",
