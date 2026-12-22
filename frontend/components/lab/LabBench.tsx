@@ -8,22 +8,32 @@ import { useBoxSpecStore } from "@/store/useBoxSpecStore";
 import { BenchStage, type BenchView } from "@/components/lab/BenchStage";
 import { Choice, Group, Measure, UnitSwitch } from "@/components/lab/controls";
 import {
+  BFS,
   BOARDS,
+  FLUTES,
+  GOODS,
   PLIES,
   PRINTS,
   ROOMS,
   USES,
   advise,
   boardFor,
+  boxGrams,
+  burstNeeded,
+  burstOf,
   fitBox,
   format,
   formatSize,
   gridCell,
-  innerVolume,
+  gsmsFor,
   isComplete,
   stackEstimate,
+  suggestFlute,
+  suggestPaper,
   toUnit,
   type Flute,
+  type Goods,
+  type Paper,
   type Ply,
   type Print,
   type Room,
@@ -33,28 +43,26 @@ import {
 } from "@/lib/box-lab";
 
 /**
- * The Lab, as one flow. The customer says what they ship; the box is fitted,
- * the board recommended, the print chosen, the stack tested, and the finished
- * specification ordered, all on the same box, which never leaves the screen.
+ * The Lab, as one flow, in the order a box maker works: what the box is for
+ * and what it weighs, the paper, the flute, the dimensions, the print, and
+ * then the finished specification, tested and ordered. All on the same box,
+ * which never leaves the screen.
  *
- * Every step can be opened in any order. Later answers follow earlier ones
- * until the customer overrides them.
+ * Every step can be opened in any order. Each one starts from a suggestion
+ * that follows the earlier answers until the customer overrides it.
  */
 
 const STEPS = [
-  { id: "product", label: "Product", next: "", view: "open" },
-  { id: "size", label: "Size", next: "Fit the box", view: "open" },
-  { id: "board", label: "Board", next: "Choose the board", view: "wall" },
+  { id: "purpose", label: "Purpose", next: "", view: "product" },
+  { id: "paper", label: "Paper", next: "Choose the paper", view: "paper" },
+  { id: "flute", label: "Flute", next: "Choose the flute", view: "wall" },
+  { id: "size", label: "Size", next: "Set the size", view: "open" },
   { id: "print", label: "Print", next: "Choose the print", view: "closed" },
-  { id: "test", label: "Test", next: "Test the stack", view: "closed" },
-  { id: "order", label: "Order", next: "Review and order", view: "closed" },
+  { id: "finish", label: "Finish", next: "See your box", view: "closed" },
+  { id: "order", label: "Finish", next: "Order this box", view: "closed" },
 ] as const;
-
-const FLUTES: Record<Flute, { label: string; hint: string }> = {
-  C: { label: "C-flute", hint: "All-round" },
-  B: { label: "B-flute", hint: "Resists punctures" },
-  E: { label: "E-flute", hint: "Thin, prints finely" },
-};
+const SIZE_STEP = 3;
+const RAIL = STEPS.slice(0, 6);
 
 const QUANTITIES = [500, 1000, 2500, 5000, 10000, 25000];
 
@@ -67,33 +75,54 @@ const TEXT_BUTTON =
 
 export function LabBench({ phone, whatsappMessage }: { phone: string; whatsappMessage?: string }) {
   const [step, setStep] = useState(0);
-  const [view, setView] = useState<BenchView>("open");
+  const [view, setView] = useState<BenchView>("product");
   const [unit, setUnit] = useState<Unit>("mm");
 
-  const [product, setProduct] = useState<Size>({ length: 340, width: 240, height: 180 });
-  const [kg, setKg] = useState(8);
   const [use, setUse] = useState<Use>("parcel");
-  const [room, setRoom] = useState<Room>("standard");
-  /** Set once the customer types a box size of their own. */
+  const [goods, setGoods] = useState<Goods>("food");
+  const [kg, setKg] = useState(8);
+  // What the customer chose over the suggestion; null while they follow it.
+  const [ownPaper, setOwnPaper] = useState<Partial<Paper>>({});
+  const [ownPly, setOwnPly] = useState<Ply | null>(null);
+  const [ownFlute, setOwnFlute] = useState<Flute | null>(null);
+  const [ownRoom, setOwnRoom] = useState<Room | null>(null);
   const [ownSize, setOwnSize] = useState<Size | null>(null);
+  const [product, setProduct] = useState<Size>({ length: 340, width: 240, height: 180 });
   /** They came with a box size and no product to measure. */
   const [boxOnly, setBoxOnly] = useState(false);
-  const [ownPly, setOwnPly] = useState<Ply | null>(null);
-  const [flute, setFlute] = useState<Flute>("C");
   const [print, setPrint] = useState<Print>("one-color");
   const [quantity, setQuantity] = useState(1000);
+  /** The construction they last saw on the flute step. */
+  const [seenPly, setSeenPly] = useState<Ply | null>(null);
   /** Boxes to drop on the pile while the test runs; null when it is not running. */
   const [testing, setTesting] = useState<number | null>(null);
   const [landed, setLanded] = useState(0);
 
+  const fluteAdvice = suggestFlute(goods, use);
+  const flute = ownFlute ?? fluteAdvice.flute;
+  const room = ownRoom ?? GOODS[goods].room;
   const sizeFor = (ply: Ply) => ownSize ?? fitBox(product, room, boardFor(ply, flute));
-  const advice = advise(kg, use, sizeFor);
+  // The ply is judged on the suggested flute, so trying another flute never
+  // changes the number of layers under the customer's hand.
+  const advice = advise(kg, use, sizeFor, fluteAdvice.flute);
   const ply = ownPly ?? advice.ply;
   const board = boardFor(ply, flute);
   const size = sizeFor(ply);
-  const stack = stackEstimate(size, board, kg);
+
+  const paperAdvice = suggestPaper(kg, use, ply);
+  const gsms = gsmsFor(ply);
+  const paper: Paper = {
+    gsm: ownPaper.gsm && gsms.includes(ownPaper.gsm) ? ownPaper.gsm : paperAdvice.gsm,
+    bf: ownPaper.bf ?? paperAdvice.bf,
+  };
+  const burst = burstOf(paper, ply);
+  const needed = burstNeeded(kg, use, ply);
+  const weakPaper = burst < needed;
+
+  const stack = stackEstimate(size, board, kg, burst / PLIES[ply].burst[0]);
   const { maxKg } = PLIES[ply];
   const tooHeavy = maxKg !== null && kg > maxKg;
+  const grams = boxGrams(size, ply, flute, paper);
   const complete = isComplete(size) && kg > 0 && (boxOnly || ownSize !== null || isComplete(product));
   const tooSmall =
     !boxOnly &&
@@ -103,7 +132,7 @@ export function LabBench({ phone, whatsappMessage }: { phone: string; whatsappMe
       product.height + 4 * BOARDS[board].mm > size.height);
 
   // Any change to the box ends a running test: its result no longer applies.
-  const key = [size.length, size.width, size.height, board, kg].join();
+  const key = [size.length, size.width, size.height, board, kg, burst].join();
   const [testedKey, setTestedKey] = useState(key);
   if (testedKey !== key) {
     setTestedKey(key);
@@ -113,12 +142,14 @@ export function LabBench({ phone, whatsappMessage }: { phone: string; whatsappMe
   const heading = useRef<HTMLHeadingElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
-  const go = useCallback((index: number) => {
+  const go = (index: number) => {
     moved.current = true;
+    if (STEPS[step].id === "flute") setSeenPly(ply);
+    if (index < 2) setSeenPly(null);
     setStep(index);
     setView(STEPS[index].view);
     setTesting(null);
-  }, []);
+  };
   useEffect(() => {
     if (!moved.current) return;
     heading.current?.focus({ preventScroll: true });
@@ -133,56 +164,198 @@ export function LabBench({ phone, whatsappMessage }: { phone: string; whatsappMe
   const onStack = useCallback((count: number) => setLanded(count), []);
 
   const plyName = ply === "3" ? `${PLIES[ply].label}, ${FLUTES[flute].label}` : PLIES[ply].label;
+  const paperName = `${paper.gsm} GSM, ${paper.bf} BF`;
   const spec = [
-    `Box type: ${plyName}`,
-    `Outside size: ${formatSize(size, unit)} (L × W × H)`,
-    !boxOnly && isComplete(product) ? `Product: ${formatSize(product, unit)}` : "",
-    `Weight packed: ${format(kg)} kg`,
     `Used for: ${USES[use].label}`,
+    `Packing: ${GOODS[goods].label}, ${format(kg)} kg packed`,
+    `Paper: ${paperName} kraft`,
+    `Board: ${plyName}`,
+    `Outside size: ${formatSize(size, unit)} (L × W × H)`,
+    !boxOnly && isComplete(product) ? `Product size: ${formatSize(product, unit)}` : "",
     `Printing: ${PRINTS[print].label}`,
     `Quantity: ${quantity.toLocaleString("en-IN")} boxes`,
+    `Estimated bursting strength: ${Math.round(burst)} psi`,
     stack ? `Estimated stack: ${stack.capped ? "10 or more" : stack.high} high` : "",
   ]
     .filter(Boolean)
     .join("\n");
+  const summary: [string, string][] = [
+    ["For", `${USES[use].label}, ${format(kg)} kg`],
+    ["Paper", `${paperName} kraft`],
+    ["Board", plyName],
+    ["Outside size", formatSize(size, unit)],
+    ["Print", PRINTS[print].label],
+  ];
+
+  /** The size can call for more layers than were shown on the flute step. */
+  const plyMoved = seenPly !== null && seenPly !== ply && (
+    <p role="status" className="rounded-[10px] bg-copper/[0.08] px-4 py-3 text-[0.9rem] leading-relaxed text-text-primary">
+      At this size we suggest {PLIES[ply].short} instead of {PLIES[seenPly].short}, so the paper has changed to{" "}
+      {paperName} too.
+    </p>
+  );
 
   const steps: Record<(typeof STEPS)[number]["id"], ReactNode> = {
-    product: (
+    purpose: (
       <Step
         ref={heading}
-        title="What are you packing?"
-        text="Measure the product and the Lab works out the box. We have put a sample on the bench; type over it with yours."
+        title="What is the box for?"
+        text="Tell us the job and the weight. The Lab works out the paper, the flute and the size from there."
       >
-        <div>
-          <div className="mb-3 flex items-center justify-between gap-4">
-            <p className="text-[0.9rem] font-semibold text-text-primary">Product size</p>
-            <UnitSwitch unit={unit} onChange={setUnit} />
-          </div>
-          <SizeFields
-            size={product}
-            unit={unit}
-            onChange={(next) => {
-              setProduct(next);
-              setBoxOnly(false);
-              setOwnSize(null);
-              setView("open");
-            }}
-          />
-        </div>
-        <div className="max-w-[12rem]">
-          <Measure label="Packed weight" value={kg} onChange={setKg} unit="kg" />
-        </div>
-        <Group label="How will it be used?">
+        <Group label="Where is it going?">
           <div className="grid gap-2 sm:grid-cols-2">
             {(Object.keys(USES) as Use[]).map((id) => (
+              <Choice key={id} active={use === id} onClick={() => setUse(id)} title={USES[id].label} hint={USES[id].hint} />
+            ))}
+          </div>
+        </Group>
+        <Group label="What goes in it?">
+          <div className="flex flex-wrap gap-2">
+            {(Object.keys(GOODS) as Goods[]).map((id) => (
+              <Pill key={id} active={goods === id} onClick={() => setGoods(id)}>
+                {GOODS[id].label}
+              </Pill>
+            ))}
+          </div>
+        </Group>
+        <Group label="How much weight goes in one box?">
+          <div className="max-w-[12rem]">
+            <Measure label="Packed weight" value={kg} onChange={setKg} unit="kg" />
+          </div>
+        </Group>
+      </Step>
+    ),
+
+    paper: (
+      <Step
+        ref={heading}
+        title="The paper it is made from."
+        text={`For ${format(kg)} kg we suggest ${paperAdvice.gsm} GSM kraft with a BF of ${paperAdvice.bf}.`}
+      >
+        <Group label="GSM" hint="how heavy the paper is">
+          <div className="flex flex-wrap gap-2">
+            {gsms.map((gsm) => (
+              <Pill
+                key={gsm}
+                active={paper.gsm === gsm}
+                suggested={gsm === paperAdvice.gsm}
+                onClick={() => {
+                  setOwnPaper((now) => ({ ...now, gsm: gsm === paperAdvice.gsm ? undefined : gsm }));
+                  setView("paper");
+                }}
+              >
+                {gsm}
+              </Pill>
+            ))}
+          </div>
+        </Group>
+        <Group label="BF" hint="burst factor: how hard it is to tear through">
+          <div className="flex flex-wrap gap-2">
+            {BFS.map((bf) => (
+              <Pill
+                key={bf}
+                active={paper.bf === bf}
+                suggested={bf === paperAdvice.bf}
+                onClick={() => {
+                  setOwnPaper((now) => ({ ...now, bf: bf === paperAdvice.bf ? undefined : bf }));
+                  setView("paper");
+                }}
+              >
+                {bf}
+              </Pill>
+            ))}
+          </div>
+        </Group>
+        <div>
+          <div className="flex items-baseline justify-between gap-4">
+            <p className="text-[0.9rem] font-semibold text-text-primary">Bursting strength of the board</p>
+            <p className="font-hero text-2xl font-bold tabular-nums tracking-[-0.02em] text-text-primary">
+              {Math.round(burst)} psi
+            </p>
+          </div>
+          {/* The mark is what this load needs; the bar runs to one and a half times that. */}
+          <div aria-hidden className="relative mt-3 h-2.5 rounded-full bg-charcoal/10">
+            <div
+              className={cn("h-full origin-left rounded-full transition-[width,background-color] duration-300", weakPaper ? "bg-red-600" : "bg-copper")}
+              style={{ width: `${Math.min(100, (burst / needed / 1.5) * 100)}%` }}
+            />
+            <span className="absolute -inset-y-1 left-2/3 w-0.5 bg-charcoal" />
+          </div>
+          <p role="status" className={cn("mt-3 text-[0.9rem] leading-relaxed", weakPaper ? "text-red-700" : "text-text-secondary")}>
+            {weakPaper
+              ? `Too weak: this load needs about ${Math.round(needed)} psi. Choose a higher GSM or BF.`
+              : `This load needs about ${Math.round(needed)} psi, so this paper is strong enough.`}
+          </p>
+        </div>
+        <Facts
+          rows={[
+            ["More GSM", "Stiffer, heavier box"],
+            ["More BF", "Stronger at the same weight"],
+          ]}
+        />
+      </Step>
+    ),
+
+    flute: (
+      <Step
+        ref={heading}
+        title="The flute inside the wall."
+        text={
+          ply === "3"
+            ? `We suggest ${FLUTES[fluteAdvice.flute].label}. ${fluteAdvice.reason}`
+            : ply === "diecut"
+              ? "A mailer is made with E-flute, which is thin and smooth so it prints well."
+              : `${PLIES[ply].short} combines ${ply === "5" ? "two flutes: B on the outside against punctures, C inside for cushioning" : "three flutes: A for cushioning, B against punctures and C to stack"}.`
+        }
+      >
+        <Group label="Layers">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(Object.keys(PLIES) as Ply[]).map((id) => (
               <Choice
                 key={id}
-                active={use === id}
-                onClick={() => setUse(id)}
-                title={USES[id].label}
-                hint={USES[id].hint}
+                active={ply === id}
+                onClick={() => {
+                  setOwnPly(id === advice.ply ? null : id);
+                  setView("wall");
+                }}
+                title={PLIES[id].short}
+                tag={id === advice.ply ? "Suggested" : undefined}
+                hint={`${PLIES[id].use}${PLIES[id].maxKg ? `. Up to\u00a0${PLIES[id].maxKg}\u00a0kg` : ""}`}
               />
             ))}
+          </div>
+          {tooHeavy ? (
+            <p role="status" className="mt-3 text-[0.875rem] leading-relaxed text-red-700">
+              {format(kg)} kg is more than the {maxKg} kg this board is rated for.
+            </p>
+          ) : (
+            <p className="mt-3 text-[0.875rem] leading-relaxed text-text-secondary">{advice.reason}</p>
+          )}
+        </Group>
+        <Group label={ply === "3" ? "Flute" : "Flutes in this board"} hint="what each is good for">
+          <div className="grid gap-2">
+            {(ply === "3" ? (["C", "B", "E"] as const) : PLIES[ply].flutes).map((id) =>
+              ply === "3" ? (
+                <Choice
+                  key={id}
+                  active={flute === id}
+                  onClick={() => {
+                    setOwnFlute(id === fluteAdvice.flute ? null : (id as Flute));
+                    setView("wall");
+                  }}
+                  title={FLUTES[id].label}
+                  tag={id === fluteAdvice.flute ? "Suggested" : undefined}
+                  hint={`${FLUTES[id].best}. ${FLUTES[id].height}`}
+                />
+              ) : (
+                <div key={id} className="rounded-[10px] bg-warm-50 px-4 py-3">
+                  <p className="text-[0.9rem] font-semibold text-text-primary">{FLUTES[id].label}</p>
+                  <p className="mt-0.5 text-[0.8rem] leading-snug text-text-secondary">
+                    {FLUTES[id].best}. {FLUTES[id].height}
+                  </p>
+                </div>
+              )
+            )}
           </div>
         </Group>
       </Step>
@@ -191,38 +364,71 @@ export function LabBench({ phone, whatsappMessage }: { phone: string; whatsappMe
     size: (
       <Step
         ref={heading}
-        title={boxOnly ? "Enter your box size." : "The box that fits it."}
+        title="The dimensions."
         text={
           boxOnly
-            ? "Outside measurements. The box on the bench follows as you type."
-            : "Choose how much room the product needs. The Lab adds the thickness of the board."
+            ? "Type the outside size of your box. The box on the bench follows."
+            : "Measure the product and the Lab fits the box round it. We have put a sample in; type over it with yours."
         }
       >
-        {!boxOnly && (
-          <Group label="Room around the product">
-            <div className="grid gap-2 sm:grid-cols-3">
-              {(Object.keys(ROOMS) as Room[]).map((id) => (
-                <Choice
-                  key={id}
-                  active={!ownSize && room === id}
-                  onClick={() => {
-                    setRoom(id);
-                    setOwnSize(null);
-                    setView("open");
-                  }}
-                  title={ROOMS[id].label}
-                  hint={ROOMS[id].hint}
-                />
-              ))}
-            </div>
-          </Group>
-        )}
-        <div>
-          <div className="mb-3 flex items-center justify-between gap-4">
-            <p className="text-[0.9rem] font-semibold text-text-primary">Outside size of the box</p>
-            <UnitSwitch unit={unit} onChange={setUnit} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            <Pill
+              active={!boxOnly}
+              onClick={() => {
+                setBoxOnly(false);
+                setOwnSize(null);
+              }}
+            >
+              Fit my product
+            </Pill>
+            <Pill
+              active={boxOnly}
+              onClick={() => {
+                setOwnSize(size);
+                setBoxOnly(true);
+              }}
+            >
+              I know my box size
+            </Pill>
           </div>
-          <SizeFields size={size} unit={unit} onChange={setOwnSize} />
+          <UnitSwitch unit={unit} onChange={setUnit} />
+        </div>
+        {!boxOnly && (
+          <>
+            <Group label="Product size">
+              <SizeFields
+                size={product}
+                unit={unit}
+                onChange={(next) => {
+                  setProduct(next);
+                  setOwnSize(null);
+                  setView("open");
+                }}
+              />
+            </Group>
+            <Group label="Room around it">
+              <div className="grid gap-2 sm:grid-cols-3">
+                {(Object.keys(ROOMS) as Room[]).map((id) => (
+                  <Choice
+                    key={id}
+                    active={!ownSize && room === id}
+                    onClick={() => {
+                      setOwnRoom(id === GOODS[goods].room ? null : id);
+                      setOwnSize(null);
+                      setView("open");
+                    }}
+                    title={ROOMS[id].label}
+                    tag={id === GOODS[goods].room ? "Suggested" : undefined}
+                    hint={ROOMS[id].hint}
+                  />
+                ))}
+              </div>
+            </Group>
+          </>
+        )}
+        <Group label="Outside size of the box">
+          <SizeFields key={boxOnly ? "own" : "fitted"} size={size} unit={unit} onChange={setOwnSize} />
           {tooSmall && (
             <p role="status" className="mt-3 text-[0.875rem] leading-relaxed text-red-700">
               Your product does not fit in this size.{" "}
@@ -236,77 +442,8 @@ export function LabBench({ phone, whatsappMessage }: { phone: string; whatsappMe
               Go back to the fitted size
             </button>
           )}
-          {boxOnly && (
-            <button
-              type="button"
-              className={cn(TEXT_BUTTON, "mt-1")}
-              onClick={() => {
-                setBoxOnly(false);
-                setOwnSize(null);
-                go(0);
-              }}
-            >
-              Fit a box to my product instead
-            </button>
-          )}
-        </div>
-        {boxOnly && (
-          <div className="max-w-[12rem]">
-            <Measure label="Packed weight" value={kg} onChange={setKg} unit="kg" />
-          </div>
-        )}
-      </Step>
-    ),
-
-    board: (
-      <Step ref={heading} title="The board it needs." text={`We suggest ${PLIES[advice.ply].short}. ${advice.reason}`}>
-        <Group label="Construction">
-          <div className="grid gap-2 sm:grid-cols-2">
-            {(Object.keys(PLIES) as Ply[]).map((id) => (
-              <Choice
-                key={id}
-                active={ply === id}
-                onClick={() => {
-                  setOwnPly(id === advice.ply ? null : id);
-                  setView("wall");
-                }}
-                title={PLIES[id].short}
-                tag={id === advice.ply ? "Recommended" : undefined}
-                hint={`${PLIES[id].use}${PLIES[id].maxKg ? `. Up to\u00a0${PLIES[id].maxKg}\u00a0kg` : ""}`}
-              />
-            ))}
-          </div>
-          {tooHeavy && (
-            <p role="status" className="mt-3 text-[0.875rem] leading-relaxed text-red-700">
-              {format(kg)} kg is more than the {maxKg} kg this board is rated for.
-            </p>
-          )}
         </Group>
-        {ply === "3" && (
-          <Group label="Flute" hint="the wave inside the wall">
-            <div className="grid gap-2 sm:grid-cols-3">
-              {(Object.keys(FLUTES) as Flute[]).map((id) => (
-                <Choice
-                  key={id}
-                  active={flute === id}
-                  onClick={() => {
-                    setFlute(id);
-                    setView("wall");
-                  }}
-                  title={FLUTES[id].label}
-                  hint={FLUTES[id].hint}
-                />
-              ))}
-            </div>
-          </Group>
-        )}
-        <Facts
-          rows={[
-            ["Wall", BOARDS[board].layers],
-            ["Bursting strength", PLIES[ply].burst],
-            ["Paper", PLIES[ply].paper],
-          ]}
-        />
+        {plyMoved}
       </Step>
     ),
 
@@ -335,44 +472,81 @@ export function LabBench({ phone, whatsappMessage }: { phone: string; whatsappMe
       </Step>
     ),
 
-    test: (
+    finish: (
       <Step
         ref={heading}
-        title="How high can it stack?"
+        title="Your box, worked out."
         text={
-          stack
-            ? `Load the bench with full boxes of ${format(kg)} kg and see where the bottom one reaches its limit.`
-            : "This shape is outside what a standard stacking estimate covers. Tell us how you stack it and our team will work it out."
+          advice.overRange && !ownPly
+            ? advice.reason
+            : "Everything the Lab suggested, with your changes. Go back to any step to adjust it."
         }
       >
-        {stack && (
-          <>
+        {plyMoved}
+        <Facts
+          rows={[
+            ...summary,
+            ["Bursting strength", `about ${Math.round(burst)} psi`],
+            ...(grams ? ([["Empty box weighs", `about ${format(Math.round(grams / 10) * 10)} g`]] as [string, string][]) : []),
+          ]}
+        />
+        {(weakPaper || tooHeavy) && (
+          <p role="status" className="text-[0.9rem] leading-relaxed text-red-700">
+            {tooHeavy
+              ? `${format(kg)} kg is more than the ${maxKg} kg this board is rated for.`
+              : `This paper is weaker than ${format(kg)} kg needs.`}{" "}
             <button
               type="button"
-              className={cn(PRIMARY, "self-start")}
+              className="font-semibold underline underline-offset-4"
               onClick={() => {
-                setView("closed");
-                setTesting(testing === null ? stack.high - 1 : null);
+                setOwnPaper({});
+                setOwnPly(null);
               }}
             >
-              {testing === null ? "Run the stack test" : "Clear the bench"}
+              Use our suggestion
             </button>
-            <Gauge
-              load={testing === null ? 0 : landed * kg}
-              limit={stack.workingKg}
-              done={testing !== null && landed >= testing}
-              high={stack.high}
-              capped={stack.capped}
-              wanted={USES[use].stack}
-              use={USES[use].noun}
-              strongest={ply === "7"}
-            />
-            <p className="text-[0.8rem] leading-relaxed text-text-muted">
-              An estimate from the box size and typical board strength, with a fivefold safety margin for
-              humidity, time and handling. Our team confirms the final specification with you.
-            </p>
-          </>
+          </p>
         )}
+        {stack ? (
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[0.9rem] font-semibold text-text-primary">How high can it stack?</p>
+              <button
+                type="button"
+                className={SECONDARY}
+                onClick={() => {
+                  setView("closed");
+                  setTesting(testing === null ? stack.high - 1 : null);
+                }}
+              >
+                {testing === null ? "Run the stack test" : "Clear the bench"}
+              </button>
+            </div>
+            {testing !== null && (
+              <div className="mt-4">
+                <Gauge
+                  load={landed * kg}
+                  limit={stack.workingKg}
+                  done={landed >= testing}
+                  high={stack.high}
+                  capped={stack.capped}
+                  wanted={USES[use].stack}
+                  use={USES[use].noun}
+                  strongest={ply === "7"}
+                />
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="text-[0.9rem] leading-relaxed text-text-secondary">
+            This shape is outside what a standard stacking estimate covers. Tell us how you stack it and our team
+            will work it out.
+          </p>
+        )}
+        <p className="text-[0.8rem] leading-relaxed text-text-muted">
+          Strengths are estimates from standard formulas, with the same paper in every layer. Our team confirms the
+          final specification with you.
+        </p>
       </Step>
     ),
 
@@ -382,25 +556,20 @@ export function LabBench({ phone, whatsappMessage }: { phone: string; whatsappMe
         complete={complete}
         spec={spec}
         ply={ply}
-        summary={[
-          ["Box", plyName],
-          ["Outside size", formatSize(size, unit)],
-          ["Packed weight", `${format(kg)} kg`],
-          ["Used for", USES[use].label],
-          ["Print", PRINTS[print].label],
-        ]}
+        summary={summary}
         quantity={quantity}
         onQuantity={setQuantity}
         whatsappHref={whatsappUrl(
           phone,
           `${whatsappMessage?.trim() || "Hi Sri Vigneshwara Packaging, I'd like a quote for the following:"}\n\n${spec}`
         )}
-        onFix={() => go(0)}
+        onFix={() => go(kg > 0 ? SIZE_STEP : 0)}
       />
     ),
   };
 
   const current = STEPS[step];
+  const railStep = Math.min(step, RAIL.length - 1);
   const following = STEPS[step + 1];
 
   return (
@@ -421,7 +590,8 @@ export function LabBench({ phone, whatsappMessage }: { phone: string; whatsappMe
           className="h-[clamp(240px,38svh,360px)] lg:h-auto lg:flex-1"
           size={size}
           board={board}
-          print={print}
+          print={step > SIZE_STEP ? print : "plain"}
+          dimensions={step >= SIZE_STEP}
           product={boxOnly || !isComplete(product) || tooSmall ? null : product}
           stack={testing ?? 0}
           view={view}
@@ -437,17 +607,18 @@ export function LabBench({ phone, whatsappMessage }: { phone: string; whatsappMe
             height: `H ${toUnit(size.height, unit)} ${unit}`,
           }}
           wallNote={`${ply === "3" ? FLUTES[flute].label : PLIES[ply].short}: ${BOARDS[board].layers}`}
+          paperNote={`Kraft reel, ${paperName}`}
           gridNote={`Grid ${gridCell(size)} mm`}
         />
         <dl className="grid grid-cols-4 divide-x divide-white/10 border-t border-white/10 text-white">
           <Readout term="Board" value={ply === "3" ? `3-ply ${flute}` : PLIES[ply].short} />
-          <Readout term="Holds" value={complete ? `${innerVolume(size, board).toFixed(1)} L` : "–"} />
+          <Readout term="Paper" value={`${paper.gsm} / ${paper.bf} BF`} alert={weakPaper} />
           <Readout
             term="Load"
             value={maxKg ? `${format(kg)} / ${maxKg} kg` : `${format(kg)} kg`}
             alert={tooHeavy}
           />
-          <Readout term="Stack" value={stack ? `${stack.capped ? "10+" : stack.high} high` : "Ask us"} />
+          <Readout term="Stack" value={step < SIZE_STEP ? "–" : stack ? `${stack.capped ? "10+" : stack.high} high` : "Ask us"} />
         </dl>
       </div>
 
@@ -460,17 +631,17 @@ export function LabBench({ phone, whatsappMessage }: { phone: string; whatsappMe
       >
         <nav aria-label="Lab steps">
           <ol className="grid grid-cols-6 gap-1.5">
-            {STEPS.map((item, index) => (
+            {RAIL.map((item, index) => (
               <li key={item.id}>
                 <button
                   type="button"
                   onClick={() => go(index)}
-                  aria-current={index === step ? "step" : undefined}
+                  aria-current={index === railStep ? "step" : undefined}
                   className={cn(
                     "min-h-[44px] w-full border-t-2 pt-2 text-left text-[0.75rem] font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper sm:text-[0.8rem]",
-                    index === step
+                    index === railStep
                       ? "border-copper text-text-primary"
-                      : index < step
+                      : index < railStep
                         ? "border-copper/45 text-text-secondary hover:text-copper"
                         : "border-charcoal/15 text-text-muted hover:text-copper"
                   )}
@@ -490,17 +661,7 @@ export function LabBench({ phone, whatsappMessage }: { phone: string; whatsappMe
               Back
             </button>
           ) : (
-            <button
-              type="button"
-              className={TEXT_BUTTON}
-              onClick={() => {
-                setOwnSize(size);
-                setBoxOnly(true);
-                go(1);
-              }}
-            >
-              I already know my box size
-            </button>
+            <span />
           )}
           {following && (
             <button type="button" className={PRIMARY} onClick={() => go(step + 1)}>
@@ -511,6 +672,33 @@ export function LabBench({ phone, whatsappMessage }: { phone: string; whatsappMe
         </div>
       </div>
     </section>
+  );
+}
+
+function Pill({
+  active,
+  suggested,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  suggested?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        "flex min-h-[44px] flex-col items-center justify-center rounded-[10px] border px-4 py-1 text-[0.9rem] font-semibold tabular-nums transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-copper",
+        active ? "border-copper bg-copper/[0.06] text-copper-dark" : "border-charcoal/12 bg-white text-text-primary hover:border-copper/50"
+      )}
+    >
+      {children}
+      {suggested && <span className="text-[0.7rem] font-semibold leading-tight text-copper">Suggested</span>}
+    </button>
   );
 }
 

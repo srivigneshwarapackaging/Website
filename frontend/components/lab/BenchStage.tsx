@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import Image from "next/image";
 import { useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import type { Board, Print, Size } from "@/lib/box-lab";
@@ -12,7 +13,8 @@ import type { BoxSceneHandle } from "@/components/lab/box-scene";
  * WebGL is missing, a flat drawing in the right proportions stands in.
  */
 
-export type BenchView = "closed" | "open" | "wall";
+/** "product" shows the goods before there is a box, "paper" the kraft reel. */
+export type BenchView = "product" | "paper" | "closed" | "open" | "wall";
 
 const LABEL =
   "pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded-[6px] bg-warm-900/85 px-1.5 py-0.5 text-[0.75rem] font-semibold tabular-nums text-white opacity-0";
@@ -30,6 +32,8 @@ export function BenchStage({
   measurements,
   wallNote,
   gridNote,
+  paperNote,
+  dimensions,
   className,
 }: {
   size: Size;
@@ -45,6 +49,9 @@ export function BenchStage({
   measurements: { length: string; width: string; height: string };
   wallNote: string;
   gridNote: string;
+  paperNote: string;
+  /** Off until the size has been worked out. */
+  dimensions: boolean;
   className?: string;
 }) {
   const reduced = useReducedMotion();
@@ -62,9 +69,10 @@ export function BenchStage({
     print,
     product,
     stack,
-    open: view === "open",
+    open: view === "open" || view === "product",
+    shell: view !== "product",
     wall: view === "wall",
-    dimensions: stack === 0,
+    dimensions: dimensions && stack === 0,
   };
   const latest = useRef(state);
   const report = useRef(onStack);
@@ -172,7 +180,17 @@ export function BenchStage({
         </div>
       </div>
 
-      {ready && (
+      <Image
+        src="/materials/kraft-roll.webp"
+        alt=""
+        fill
+        sizes="(min-width: 1024px) 55vw, 100vw"
+        className={cn(
+          "pointer-events-none object-cover transition-opacity duration-500",
+          view === "paper" ? "opacity-100" : "opacity-0"
+        )}
+      />
+      {(ready || view === "paper") && (
         <>
           <div
             role="group"
@@ -201,7 +219,7 @@ export function BenchStage({
             ))}
           </div>
           <p className="pointer-events-none absolute bottom-3 left-4 rounded-[6px] bg-warm-900/85 px-2 py-1 text-[0.75rem] text-white/75 lg:bottom-5 lg:left-6">
-            {view === "wall" ? wallNote : gridNote}
+            {view === "paper" ? paperNote : view === "wall" ? wallNote : gridNote}
           </p>
         </>
       )}
