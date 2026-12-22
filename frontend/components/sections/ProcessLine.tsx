@@ -91,7 +91,7 @@ export function ProcessLine({ data }: { data: ProcessContent }) {
                   index <= active ? "border-copper-light bg-copper-light" : "border-white/40 bg-warm-900"
                 )}
               />
-              <div className={cn("transition-opacity duration-300", !held || index === active ? "opacity-100" : "opacity-50")}>
+              <div className={cn("transition-opacity duration-300", !held || index === active ? "opacity-100" : "opacity-75")}>
                 <h3 className={cn("mt-5 font-hero text-[1.35rem] font-bold leading-tight tracking-[-0.02em]", held && "lg:text-[1.75rem]")}>
                   <span className="mr-3 text-[0.95rem] tabular-nums tracking-normal text-copper-light">{index + 1}</span>
                   {step.title}

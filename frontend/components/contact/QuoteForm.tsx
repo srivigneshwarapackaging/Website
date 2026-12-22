@@ -3,7 +3,7 @@
 // Component styles only. Astryx's reset.css is left out on purpose: it restyles the whole page.
 import "@astryxdesign/core/astryx.css";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import NextLink from "next/link";
 import { Armchair, Cog, Cpu, Package, ShoppingBag, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import { Banner } from "@astryxdesign/core/Banner";
@@ -66,6 +66,13 @@ export function QuoteForm({
   email: string;
   phone: string;
 }) {
+  // The outermost Theme also names itself on <html>, for pop-ups that render
+  // outside it. That would restyle every heading and paragraph on the page,
+  // and this form has no pop-ups. Runs right after Theme's own layout effect.
+  useLayoutEffect(() => {
+    document.documentElement.removeAttribute("data-astryx-theme");
+  }, []);
+
   const form = useRef<HTMLFormElement>(null);
   const honeypot = useRef<HTMLInputElement>(null);
   const [checked, setChecked] = useState<Partial<Record<Field, boolean>>>({});
