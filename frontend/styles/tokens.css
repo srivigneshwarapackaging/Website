@@ -325,6 +325,30 @@ body {
   animation: box-spin 22s linear infinite;
 }
 
+/* Route-transition wipe (app/template.tsx) */
+.route-wipe {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  pointer-events: none;
+  background: var(--color-charcoal);
+  transform-origin: 50% 0;
+  animation: route-wipe 0.7s cubic-bezier(0.76, 0, 0.24, 1) both;
+}
+
+@keyframes route-wipe {
+  to {
+    transform: scaleY(0);
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-wipe {
+    display: none;
+  }
+}
+
 /* ========================================
    REDUCED MOTION
    ======================================== */
