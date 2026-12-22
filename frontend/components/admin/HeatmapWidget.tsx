@@ -24,6 +24,8 @@ export function HeatmapWidget() {
   };
 
   useEffect(() => {
+    // State is only set after the request resolves, not synchronously.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchHeatmap();
     const interval = setInterval(fetchHeatmap, 30000);
     return () => clearInterval(interval);
