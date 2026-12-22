@@ -6,6 +6,7 @@ import {
   Color,
   DirectionalLight,
   Float32BufferAttribute,
+  Fog,
   Group,
   HemisphereLight,
   LineBasicMaterial,
@@ -18,11 +19,11 @@ import {
   PlaneGeometry,
   RepeatWrapping,
   Scene,
-  ShadowMaterial,
   SRGBColorSpace,
   Vector3,
   WebGLRenderer,
 } from "three";
+import { BOARDS, gridCell, type Board, type Flute as NamedFlute, type Print, type Size } from "@/lib/box-lab";
 
 /**
  * The Lab's 3D box. Plain three.js with no React in it.
@@ -32,22 +33,17 @@ import {
  * size entered. Frames are drawn only while something is changing.
  */
 
-export type BoxBoard = "3" | "5" | "7" | "diecut" | "B" | "C" | "E" | "BC";
-export type BoxPrint = "plain" | "one-color" | "multi-color";
-
-export interface BoxState {
-  length: number;
-  width: number;
-  height: number;
-  /** A construction, or a single named flute profile. */
-  board: BoxBoard;
-  print: BoxPrint;
-  /** Words printed on the front. */
-  words?: string;
-  /** Dimension lines and labels. */
-  dimensions: boolean;
+export interface BoxState extends Size {
+  board: Board;
+  print: Print;
   open: boolean;
   wall: boolean;
+  /** Dimension lines and labels. */
+  dimensions: boolean;
+  /** Shown inside the box while it is open. */
+  product: Size | null;
+  /** Boxes piled on top of this one. */
+  stack: number;
 }
 
 export interface BoxLabels {
@@ -56,18 +52,16 @@ export interface BoxLabels {
   height: HTMLElement;
 }
 
-type Flute = "A" | "B" | "C" | "E";
+type Flute = NamedFlute | "A";
 
-/** Typical board thickness, and the flutes from the outside in. */
-const WALLS: Record<BoxBoard, { mm: number; flutes: Flute[] }> = {
-  "3": { mm: 3.8, flutes: ["C"] },
-  "5": { mm: 6.6, flutes: ["B", "C"] },
-  "7": { mm: 11.5, flutes: ["A", "B", "C"] },
-  diecut: { mm: 1.5, flutes: ["E"] },
-  B: { mm: 2.8, flutes: ["B"] },
-  C: { mm: 3.8, flutes: ["C"] },
-  E: { mm: 1.5, flutes: ["E"] },
-  BC: { mm: 6.6, flutes: ["B", "C"] },
+/** Flutes from the outside in. */
+const LAYERS: Record<Board, Flute[]> = {
+  B: ["B"],
+  C: ["C"],
+  E: ["E"],
+  BC: ["B", "C"],
+  ABC: ["A", "B", "C"],
+  mailer: ["E"],
 };
 
 /** Waves per texture tile and relative depth. One tile covers 31.25 mm. */
@@ -172,6 +166,22 @@ function edgeTexture(flutes: Flute[], waves: boolean) {
   return texture;
 }
 
+const BENCH = 0x1c1917;
+
+/** One square of the bench grid. */
+function gridTexture() {
+  const { el, ctx } = canvas(256, 256);
+  ctx.fillStyle = "#2b2622";
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = "#6b5b4b";
+  ctx.lineWidth = 5;
+  ctx.strokeRect(0, 0, 256, 256);
+  const texture = new CanvasTexture(el);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
 function drawArrow(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
   ctx.beginPath();
   ctx.moveTo(x, y);
@@ -185,7 +195,7 @@ function drawArrow(ctx: CanvasRenderingContext2D, x: number, y: number, s: numbe
   ctx.fill();
 }
 
-function printTexture(print: BoxPrint, w: number, h: number, font: string, text: string) {
+function printTexture(print: Print, w: number, h: number, font: string, text: string) {
   const k = 1024 / Math.max(w, h);
   const W = Math.max(32, Math.round(w * k));
   const H = Math.max(32, Math.round(h * k));
@@ -241,8 +251,10 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
   reducedMotion: boolean;
   font: string;
   onLost: () => void;
+  /** Boxes that have landed on the pile so far. */
+  onStack: (count: number) => void;
 }) {
-  const renderer = new WebGLRenderer({ antialias: true, alpha: true });
+  const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
@@ -252,6 +264,9 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
   host.prepend(dom);
 
   const scene = new Scene();
+  scene.background = new Color(BENCH);
+  const fog = new Fog(BENCH, 1, 10);
+  scene.fog = fog;
   const camera = new PerspectiveCamera(26, 1, 0.01, 40);
   const turn = new Group(); // yaw
   const box = new Group(); // millimetres, scaled to fit
@@ -268,14 +283,17 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
   Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 0.5, far: 12 });
   scene.add(sun);
 
-  const ground = new Mesh(new PlaneGeometry(12, 12), new ShadowMaterial({ opacity: 0.2, color: 0x3a2411 }));
+  // The bench turns with the box, like a turntable, and its grid is to scale.
+  const grid = gridTexture();
+  const ground = new Mesh(new PlaneGeometry(1, 1), new MeshStandardMaterial({ map: grid, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.002;
   ground.receiveShadow = true;
-  scene.add(ground);
+  turn.add(ground);
 
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
   const kraft = kraftTexture();
-  kraft.anisotropy = anisotropy;
+  kraft.anisotropy = grid.anisotropy = anisotropy;
   const face = new MeshStandardMaterial({ map: kraft, roughness: 0.94 });
   const ends = new MeshStandardMaterial({ roughness: 1 });
   const sides = new MeshStandardMaterial({ roughness: 1 });
@@ -287,7 +305,8 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     roughness: 0.85, transparent: true,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   }));
-  const lineMaterial = new LineBasicMaterial({ color: 0x8b5a2b, transparent: true, opacity: 0.75 });
+  const goods = new MeshStandardMaterial({ color: 0x7f918d, roughness: 0.7 });
+  const lineMaterial = new LineBasicMaterial({ color: 0xd4a574, fog: false });
   const lines = new LineSegments(new BufferGeometry(), lineMaterial);
   lines.frustumCulled = false;
 
@@ -296,6 +315,7 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     l: 1, w: 1, h: 1, t: 1,
     open: options.reducedMotion ? Number(initial.open) : 1,
     wall: Number(initial.wall),
+    stack: options.reducedMotion ? initial.stack : 0,
     yaw: options.reducedMotion ? REST.yaw : REST.yaw - 0.9,
     pitch: REST.pitch,
   };
@@ -306,7 +326,7 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     const raw = [target.length, target.width, target.height].map((n) => (Number.isFinite(n) && n > 0 ? n : 1));
     const max = Math.max(...raw);
     const [l, w, h] = raw.map((n) => Math.max(n, max * 0.06));
-    return { l, w, h, t: Math.min(WALLS[target.board].mm, Math.min(l, w, h) * 0.12) };
+    return { l, w, h, t: Math.min(BOARDS[target.board].mm, Math.min(l, w, h) * 0.12) };
   };
   Object.assign(now, goalSize());
 
@@ -314,6 +334,9 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
   let wallPoint = new Vector3();
   let wallPivot: Group = box;
   let tape: Mesh[] = [];
+  let pile: Mesh[] = [];
+  let item: Mesh | null = null;
+  let landed = 0;
 
   const panel = (w: number, h: number, t: number) => {
     const geometry = new BoxGeometry(w, h, t);
@@ -346,8 +369,10 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     box.clear();
     flaps = [];
     tape = [];
+    pile = [];
+    item = null;
     const { l, w, h, t } = now;
-    const mailer = target.board === "diecut";
+    const mailer = target.board === "mailer";
     const inner = w - 2 * t;
 
     add(box, panel(l - 2 * t, inner, t), 0, t / 2, 0, 0, -Math.PI / 2);
@@ -414,16 +439,53 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
       add(box, ink(w, 1), l / 2 + lift, frontH / 2, 0, q);
       add(box, ink(w, 1), -(l / 2 + lift), frontH / 2, 0, -q);
     }
+    if (target.product) {
+      // Sits on the bottom board, centred, and never pokes through the walls.
+      const pl = Math.min(target.product.length, l - 2 * t);
+      const ph = Math.min(target.product.height, h - 2 * t);
+      const pw = Math.min(target.product.width, inner);
+      item = new Mesh(new BoxGeometry(pl, ph, pw), goods);
+      item.castShadow = item.receiveShadow = true;
+      item.position.y = t + Math.max(ph / 2, (h - 3 * t) / 2);
+      box.add(item);
+    }
+
+    if (target.stack > 0 || now.stack > 0) {
+      const geometry = new BoxGeometry(l, h * 0.985, w);
+      const uv = geometry.attributes.uv;
+      for (let i = 0; i < 24; i++) {
+        const wide = Math.floor(i / 4) < 2 ? w : l;
+        const deep = i >= 8 && i < 16 ? w : h;
+        uv.setXY(i, (uv.getX(i) * wide) / KRAFT_TILE, (uv.getY(i) * deep) / KRAFT_TILE);
+      }
+      for (let i = 0; i < Math.max(target.stack, Math.ceil(now.stack)); i++) {
+        const mesh = new Mesh(geometry, face);
+        mesh.castShadow = mesh.receiveShadow = true;
+        if (target.print !== "plain") {
+          for (let side = 0; side < 4; side++) {
+            const wide = side % 2 === 0;
+            const art = new Mesh(new PlaneGeometry(wide ? l : w, h * 0.985), inkMaterials[side % 2]);
+            const out = (wide ? w : l) / 2 + Math.max(0.1, t * 0.03);
+            art.rotation.y = side * q;
+            art.position.set(Math.sin(side * q) * out, 0, Math.cos(side * q) * out);
+            art.receiveShadow = true;
+            mesh.add(art);
+          }
+        }
+        pile.push(mesh);
+        box.add(mesh);
+      }
+    }
     box.add(lines);
   };
 
   let printKey = "";
   const reprint = () => {
     const { l, w, h } = goalSize();
-    const key = target.print === "plain" ? "plain" : [target.print, target.words, l, w, h].join();
+    const key = target.print === "plain" ? "plain" : [target.print, l, w, h].join();
     if (key === printKey) return;
     printKey = key;
-    const front = target.words ?? (target.print === "one-color" ? "YOUR LOGO" : "YOUR BRAND");
+    const front = target.print === "one-color" ? "YOUR LOGO" : "YOUR BRAND";
     inkMaterials.forEach((material, i) => {
       const old = material.map;
       material.map = key === "plain" ? null : printTexture(target.print, i ? w : l, h, options.font, i === 0 ? front : "");
@@ -433,7 +495,7 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
   };
 
   const edges = () => {
-    const { flutes } = WALLS[target.board];
+    const flutes = LAYERS[target.board];
     for (const [material, waves] of [[ends, true], [sides, false]] as const) {
       const old = material.map;
       material.map = edgeTexture(flutes, waves);
@@ -471,14 +533,32 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     tapeMaterial.opacity = 0.82 * sealed;
     for (const strip of tape) strip.visible = sealed > 0.01;
 
+    if (item) item.visible = now.open > 0.02 && now.wall < 0.3;
+    pile.forEach((mesh, i) => {
+      const part = MathUtils.clamp(now.stack - i, 0, 1);
+      mesh.visible = part > 0;
+      // Falls the last stretch and stops dead; cartons do not bounce.
+      mesh.position.set(0, h * (i + 1.5) + (1 - part * part) * h * 0.9, 0);
+    });
+    const count = Math.floor(now.stack + 0.001);
+    if (count !== landed) {
+      landed = count;
+      options.onStack(count);
+    }
+
     // Frame the box plus whatever the flaps add to it.
-    const reach = target.board === "diecut" ? w * 0.95 : w * 0.42;
-    const tall = h + reach * now.open;
-    const spread = target.board === "diecut" ? 0 : Math.min(w, l) * 0.42 * now.open;
+    const reach = target.board === "mailer" ? w * 0.95 : w * 0.42;
+    const tall = Math.max(h + reach * now.open, h * (1 + now.stack));
+    const spread = target.board === "mailer" ? 0 : Math.min(w, l) * 0.42 * now.open;
     const radius = Math.hypot(l + spread, w + spread, tall) / 2;
     const scale = 1 / radius;
     box.scale.setScalar(scale);
     turn.rotation.y = now.yaw;
+    const span = 14;
+    const squares = span / (gridCell({ length: l, width: w, height: h }) * scale);
+    ground.scale.setScalar(span);
+    grid.repeat.set(squares, squares);
+    grid.offset.setScalar(-((squares / 2) % 1));
     turn.updateMatrixWorld(true);
 
     const aspect = camera.aspect;
@@ -490,14 +570,16 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     const close = wallPivot.localToWorld(wallPoint.clone());
     // One zoom for every board, so a thin wall looks thinner than a thick one.
     // Only the 1.5 mm mailer gets closer. Shrinks along with a capped wall.
-    const board = WALLS[target.board].mm;
-    const framed = (target.board === "diecut" ? 2 : 3.6) * (goalSize().t / board);
+    const board = BOARDS[target.board].mm;
+    const framed = (target.board === "mailer" ? 2 : 3.6) * (goalSize().t / board);
     const near = Math.max((framed * scale * 6.5) / Math.tan(half), 0.05);
     const z = smooth(now.wall);
     const look = centre.lerp(close, z);
     // Interpolate distance geometrically so the zoom feels even.
     const distance = Math.exp(MathUtils.lerp(Math.log(fit), Math.log(near), z));
     camera.near = Math.min(0.2, distance / 20);
+    fog.near = distance + 0.9;
+    fog.far = distance + 4.2;
     camera.updateProjectionMatrix();
     camera.position.set(0, Math.sin(now.pitch), Math.cos(now.pitch)).multiplyScalar(distance).add(look);
     camera.lookAt(look);
@@ -576,10 +658,22 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     ].some(Boolean);
     ease("open", Number(target.open || target.wall), 3.6, 0.002);
     ease("wall", Number(target.wall), 3.4, 0.002);
+    const drop = target.stack - now.stack;
+    if (drop !== 0) {
+      if (options.reducedMotion) now.stack = target.stack;
+      else {
+        // Up at a steady working pace, down quickly.
+        now.stack = drop > 0 ? Math.min(target.stack, now.stack + dt * 2.4) : Math.max(target.stack, now.stack - dt * 14);
+        moving = true;
+      }
+      if (now.stack === 0) dirty = true;
+    }
     ease("yaw", goal.yaw, 10, 0.0005);
     ease("pitch", goal.pitch, 10, 0.0005);
-    if (resized || dirty) rebuild();
-    dirty = false;
+    if (resized || dirty) {
+      dirty = false;
+      rebuild();
+    }
     draw();
     if (moving) request();
     else last = 0;
@@ -618,7 +712,15 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
       target = { ...next };
       if (previous.board !== next.board) edges();
       reprint();
-      if (previous.board !== next.board || previous.print !== next.print) dirty = true;
+      const item = (size: Size | null) => size && [size.length, size.width, size.height].join();
+      if (
+        previous.board !== next.board ||
+        previous.print !== next.print ||
+        previous.stack !== next.stack ||
+        item(previous.product) !== item(next.product)
+      ) {
+        dirty = true;
+      }
       if (previous.wall !== next.wall) {
         // Come round to the front by the shortest way.
         const view = next.wall ? WALL_VIEW : REST;
@@ -645,7 +747,8 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
       lines.geometry.dispose();
       ground.geometry.dispose();
       ground.material.dispose();
-      for (const material of [face, ends, sides, tapeMaterial, ...inkMaterials]) {
+      grid.dispose();
+      for (const material of [face, ends, sides, goods, tapeMaterial, ...inkMaterials]) {
         material.map?.dispose();
         material.dispose();
       }

@@ -3,7 +3,7 @@ import { LabPage } from "@/components/lab/LabPage";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 
-export const metadata = pageMetadata("Corrugated Box Configuration Lab", "Explore ply construction and flute profiles, configure your corrugated box dimensions, and send your packaging specification to our team.", "/lab");
+export const metadata = pageMetadata("Build Your Corrugated Box in the Lab", "Enter what you are packing and the Lab fits a corrugated box, recommends 3, 5 or 7-ply board, tests how high it stacks and sends your order request.", "/lab");
 
 export default async function LabRoute() {
   const content = await getSiteContent();
