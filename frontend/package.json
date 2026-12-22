@@ -11,8 +11,9 @@
     "check:seo": "node scripts/check-seo.mjs"
   },
   "dependencies": {
-    "sharp": "^0.35.6",
+    "@astryxdesign/core": "0.7.32",
     "@lottiefiles/dotlottie-react": "^0.17.10",
+    "@stylexjs/stylex": "0.19.2",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "framer-motion": "^12.23.26",
@@ -25,6 +26,7 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "recharts": "^3.6.0",
+    "sharp": "^0.35.6",
     "swr": "^2.3.8",
     "tailwind-merge": "^3.4.0",
     "zod": "^4.6.7",
