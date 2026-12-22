@@ -47,6 +47,8 @@ export interface BoxState extends Size {
   product: Size | null;
   /** Boxes piled on top of this one. */
   stack: number;
+  /** Printed on the front in place of the sample wording. */
+  words?: string;
 }
 
 export interface BoxLabels {
@@ -169,14 +171,21 @@ function edgeTexture(flutes: Flute[], waves: boolean) {
   return texture;
 }
 
-const BENCH = 0x1c1917;
+/** The surface the box stands on. */
+export interface Surface {
+  floor: string;
+  line: string;
+  background: string;
+}
+
+const BENCH: Surface = { floor: "#2b2622", line: "#6b5b4b", background: "#1c1917" };
 
 /** One square of the bench grid. */
-function gridTexture() {
+function gridTexture({ floor, line }: Surface) {
   const { el, ctx } = canvas(256, 256);
-  ctx.fillStyle = "#2b2622";
+  ctx.fillStyle = floor;
   ctx.fillRect(0, 0, 256, 256);
-  ctx.strokeStyle = "#6b5b4b";
+  ctx.strokeStyle = line;
   ctx.lineWidth = 5;
   ctx.strokeRect(0, 0, 256, 256);
   const texture = new CanvasTexture(el);
@@ -258,7 +267,9 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
   onLost: () => void;
   /** Boxes that have landed on the pile so far. */
   onStack: (count: number) => void;
+  surface?: Surface;
 }) {
+  const surface = options.surface ?? BENCH;
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -269,8 +280,8 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
   host.prepend(dom);
 
   const scene = new Scene();
-  scene.background = new Color(BENCH);
-  const fog = new Fog(BENCH, 1, 10);
+  scene.background = new Color(surface.background);
+  const fog = new Fog(surface.background, 1, 10);
   scene.fog = fog;
   const camera = new PerspectiveCamera(26, 1, 0.01, 40);
   const turn = new Group(); // yaw
@@ -289,7 +300,7 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
   scene.add(sun);
 
   // The bench turns with the box, like a turntable, and its grid is to scale.
-  const grid = gridTexture();
+  const grid = gridTexture(surface);
   const ground = new Mesh(new PlaneGeometry(1, 1), new MeshStandardMaterial({ map: grid, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.002;
@@ -558,10 +569,10 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
   let printKey = "";
   const reprint = () => {
     const { l, w, h } = goalSize();
-    const key = target.print === "plain" ? "plain" : [target.print, l, w, h].join();
+    const key = target.print === "plain" ? "plain" : [target.print, l, w, h, target.words].join();
     if (key === printKey) return;
     printKey = key;
-    const front = target.print === "one-color" ? "YOUR LOGO" : "YOUR BRAND";
+    const front = target.words ?? (target.print === "one-color" ? "YOUR LOGO" : "YOUR BRAND");
     inkMaterials.forEach((material, i) => {
       const old = material.map;
       material.map = key === "plain" ? null : printTexture(target.print, i ? w : l, h, options.font, i === 0 ? front : "");

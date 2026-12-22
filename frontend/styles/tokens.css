@@ -1,3 +1,7 @@
+/* Astryx's component styles rank below Tailwind's utilities, so loading a form
+   never restyles the page around it. This line has to come first. */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
 @import "tailwindcss";
 
 @theme inline {

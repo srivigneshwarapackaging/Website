@@ -45,11 +45,11 @@ export default async function ContactPage() {
 
       <main id="main-content" className="bg-alabaster text-text-primary">
         <section className="border-b border-charcoal/10 bg-pearl/60">
-          <div className="mx-auto w-full max-w-[1160px] px-6 pb-14 pt-12 sm:pb-20 sm:pt-16 lg:px-10 lg:pb-24 lg:pt-20">
+          <div className="mx-auto w-full max-w-[1400px] px-6 md:px-8 pb-10 pt-6 sm:pb-12 sm:pt-8 lg:px-16 lg:pb-14 lg:pt-10">
             <Link href="/" className="inline-flex min-h-11 items-center text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-copper-dark transition-colors hover:text-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper">
               <span aria-hidden="true">←</span><span className="ml-2">Back to home</span>
             </Link>
-            <p className="mt-8 flex items-center gap-3 text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-copper-dark sm:mt-10">
+            <p className="mt-6 flex items-center gap-3 text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-copper-dark">
               <span aria-hidden="true" className="h-px w-7 bg-copper" />{contact.eyebrow}
             </p>
             <h1 className="mt-5 max-w-4xl text-balance font-hero text-[clamp(2.5rem,5vw,5rem)] font-bold leading-[1.03] tracking-[-0.035em] text-charcoal">
@@ -58,14 +58,11 @@ export default async function ContactPage() {
             <p className="mt-7 max-w-2xl text-base leading-8 text-text-secondary sm:text-lg sm:leading-9">
               {contact.description}
             </p>
-            <a href="#contact" className="mt-8 inline-flex min-h-11 items-center gap-3 rounded-[10px] bg-copper px-6 text-sm font-semibold text-white transition-colors hover:bg-copper-dark focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper">
-              Start your enquiry <span aria-hidden="true">↓</span>
-            </a>
           </div>
         </section>
 
         <section id="contact" className="scroll-mt-8 bg-[#f5f1e8]">
-          <div className="mx-auto w-full max-w-[1400px] px-6 py-14 md:px-8 md:py-20 lg:px-16 lg:py-24">
+          <div className="mx-auto w-full max-w-[1400px] px-6 py-10 md:px-8 md:py-14 lg:px-16">
             <h2 className="sr-only">Contact details and quote form</h2>
             <ContactSection data={contact} showIntro={false} />
           </div>
