@@ -135,7 +135,11 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/auth/admin");
-    else if (status === "authenticated") loadData();
+    else if (status === "authenticated") {
+      // State is only set after the request resolves, not synchronously.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      loadData();
+    }
   }, [status, router, loadData]);
 
   const publish = async () => {
