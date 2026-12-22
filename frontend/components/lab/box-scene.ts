@@ -49,6 +49,8 @@ export interface BoxState extends Size {
   stack: number;
   /** Printed on the front in place of the sample wording. */
   words?: string;
+  /** False leaves only the product on the bench; the walls rise when it turns true. */
+  shell?: boolean;
 }
 
 export interface BoxLabels {
@@ -286,6 +288,7 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
   const camera = new PerspectiveCamera(26, 1, 0.01, 40);
   const turn = new Group(); // yaw
   const box = new Group(); // millimetres, scaled to fit
+  const shell = new Group(); // everything made of board, on the bottom box
   turn.add(box);
   scene.add(turn);
 
@@ -332,6 +335,7 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     open: options.reducedMotion ? Number(initial.open) : 1,
     wall: Number(initial.wall),
     stack: options.reducedMotion ? initial.stack : 0,
+    shell: Number(initial.shell ?? true),
     yaw: options.reducedMotion ? REST.yaw : REST.yaw - 0.9,
     pitch: REST.pitch,
   };
@@ -426,6 +430,8 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
       if (node instanceof Mesh) node.geometry.dispose();
     });
     box.clear();
+    shell.clear();
+    box.add(shell);
     flaps = [];
     tape = [];
     pile = [];
@@ -434,7 +440,7 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     const mailer = target.board === "mailer";
     const inner = w - 2 * t;
 
-    add(box, panel(l - 2 * t, inner, t), 0, t / 2, 0, 0, -Math.PI / 2);
+    add(shell, panel(l - 2 * t, inner, t), 0, t / 2, 0, 0, -Math.PI / 2);
     // Hinges run through the middle of the board. The end flaps fold in under
     // the long ones, so their hinge sits one board lower.
     const q = Math.PI / 2;
@@ -444,15 +450,15 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     const endTop = h - 1.5 * t;
     for (const side of [1, -1]) {
       const back = side < 0 ? Math.PI : 0;
-      add(box, panel(l - t, longTop, t), 0, longTop / 2, side * hz, back);
-      add(box, panel(w - t, endTop, t), side * hx, endTop / 2, 0, side * q);
-      add(box, fold(l - t, t), 0, longTop, side * hz).rotation.z = q;
-      add(box, fold(w - t, t), side * hx, endTop, 0, 0, q);
+      add(shell, panel(l - t, longTop, t), 0, longTop / 2, side * hz, back);
+      add(shell, panel(w - t, endTop, t), side * hx, endTop / 2, 0, side * q);
+      add(shell, fold(l - t, t), 0, longTop, side * hz).rotation.z = q;
+      add(shell, fold(w - t, t), side * hx, endTop, 0, 0, q);
       for (const end of [1, -1]) {
-        add(box, fold(endTop, t), end * hx, endTop / 2, side * hz);
+        add(shell, fold(endTop, t), end * hx, endTop / 2, side * hz);
         const corner = new Mesh(new SphereGeometry(t / 2, 16, 10), face);
         corner.castShadow = corner.receiveShadow = true;
-        add(box, corner, end * hx, endTop, side * hz);
+        add(shell, corner, end * hx, endTop, side * hz);
       }
     }
 
@@ -473,7 +479,7 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
       // The lid drops in behind the rolled front wall; its tuck flap is the one cut edge.
       const reach = w - 2 * t;
       const tuckH = Math.min(h * 0.7, w * 0.4);
-      const lid = flap(box, [0, longTop, -hz], l - t, reach, "x", q, -0.3, 0);
+      const lid = flap(shell, [0, longTop, -hz], l - t, reach, "x", q, -0.3, 0);
       const tuck = flap(lid, [0, reach, 0], l - 2.4 * t, tuckH, "x", q, 0.5, 0);
       add(lid, fold(l - 2.4 * t, t), 0, reach, 0).rotation.z = q;
       wallPivot = tuck;
@@ -481,10 +487,10 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     } else {
       const major = w / 2 - t / 2 - Math.max(0.3, t * 0.06);
       const minor = Math.min(w / 2, l / 2 - t) - t / 2;
-      const front = flap(box, [0, longTop, hz], l - t, major, "x", -q, 0.62, 0);
-      flap(box, [0, longTop, -hz], l - t, major, "x", q, -0.42, 0);
-      flap(box, [hx, endTop, 0], inner - t * 0.2, minor, "z", q, -0.5, 1);
-      flap(box, [-hx, endTop, 0], inner - t * 0.2, minor, "z", -q, 0.5, 1);
+      const front = flap(shell, [0, longTop, hz], l - t, major, "x", -q, 0.62, 0);
+      flap(shell, [0, longTop, -hz], l - t, major, "x", q, -0.42, 0);
+      flap(shell, [hx, endTop, 0], inner - t * 0.2, minor, "z", q, -0.5, 1);
+      flap(shell, [-hx, endTop, 0], inner - t * 0.2, minor, "z", -q, 0.5, 1);
       wallPivot = front;
       wallPoint = new Vector3(l * 0.3, major, 0);
 
@@ -497,9 +503,9 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
         return mesh;
       };
       const lift = Math.max(0.15, t * 0.04);
-      add(box, strip(l + 2 * lift, tw), 0, h + lift, 0, 0, -q);
-      add(box, strip(tw, drop), l / 2 + lift, h - drop / 2 + lift, 0, q);
-      add(box, strip(tw, drop), -(l / 2 + lift), h - drop / 2 + lift, 0, -q);
+      add(shell, strip(l + 2 * lift, tw), 0, h + lift, 0, 0, -q);
+      add(shell, strip(tw, drop), l / 2 + lift, h - drop / 2 + lift, 0, q);
+      add(shell, strip(tw, drop), -(l / 2 + lift), h - drop / 2 + lift, 0, -q);
     }
 
     if (target.print !== "plain") {
@@ -508,7 +514,7 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
         const wide = side % 2 === 0;
         const out = (wide ? w : l) / 2;
         const art = skin(wide ? l : w, endTop, t, lift, inkMaterials[side % 2]);
-        add(box, art, Math.sin(side * q) * out, endTop / 2, Math.cos(side * q) * out, side * q);
+        add(shell, art, Math.sin(side * q) * out, endTop / 2, Math.cos(side * q) * out, side * q);
       }
     }
     if (target.product) {
@@ -620,7 +626,9 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     tapeMaterial.opacity = 0.82 * sealed;
     for (const strip of tape) strip.visible = sealed > 0.01;
 
-    if (item) item.visible = now.open > 0.02 && now.wall < 0.3;
+    shell.scale.y = Math.max(0.001, now.shell);
+    shell.visible = now.shell > 0.01;
+    if (item) item.visible = (now.open > 0.02 || now.shell < 0.98) && now.wall < 0.3;
     pile.forEach((mesh, i) => {
       const part = MathUtils.clamp(now.stack - i, 0, 1);
       mesh.visible = part > 0;
@@ -755,6 +763,7 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
       }
       if (now.stack === 0) dirty = true;
     }
+    ease("shell", Number(target.shell ?? true), 5, 0.002);
     ease("yaw", goal.yaw, 10, 0.0005);
     ease("pitch", goal.pitch, 10, 0.0005);
     if (resized || dirty) {

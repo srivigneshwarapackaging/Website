@@ -74,7 +74,7 @@ export function ContactSection({ data, showIntro = true }: { data: ContactConten
         <div className="h-[300px] overflow-clip rounded-[18px] bg-[#f3ece1] sm:h-[400px] lg:h-auto lg:min-h-[640px]">
           {/* Follows along, so the box is in view beside whichever field changes it. */}
           <div className="relative h-full lg:sticky lg:top-[84px] lg:h-[min(100%,calc(100svh-100px))]">
-            <NameBox enquiry={enquiry} load={near} sent={sent} />
+            <NameBox enquiry={enquiry} sent={sent} />
             <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-28 lg:block bg-gradient-to-t from-[#f3ece1] to-transparent" />
           <p
             aria-hidden
