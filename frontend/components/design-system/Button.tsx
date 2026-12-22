@@ -52,7 +52,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       {...props}
     >
       {icon && <span className="flex-shrink-0">{icon}</span>}
-      <span className="relative">{children}</span>
+      <span className="relative inline-flex items-center gap-2 whitespace-nowrap">{children}</span>
       {arrow && (
         <span className="transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1">
           →

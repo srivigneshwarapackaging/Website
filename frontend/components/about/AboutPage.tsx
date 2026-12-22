@@ -58,7 +58,7 @@ export function AboutPage({ content }: { content: SiteContentData }) {
           >
             ← Home
           </Link>
-          <span className="hidden font-display text-sm font-bold sm:inline">{company.name}</span>
+          <span className="hidden font-hero text-sm font-bold sm:inline">{company.name}</span>
           <Magnetic>
             <Link href="/contact" data-cursor="link">
               <Button className="!px-5 !py-2.5 !text-xs">Get quote</Button>
@@ -91,7 +91,7 @@ export function AboutPage({ content }: { content: SiteContentData }) {
 
         <section className="pb-16 md:pb-24">
           <Container>
-            <AboutSection data={about} />
+            <AboutSection data={about} showHeading={false} />
             <Certifications company={company} />
           </Container>
         </section>
@@ -122,7 +122,7 @@ export function AboutPage({ content }: { content: SiteContentData }) {
               <p className="text-[10px] font-black uppercase tracking-[0.3em] text-kraft-light">
                 Work with us
               </p>
-              <h2 className="mt-2 font-display text-3xl font-bold tracking-tight md:text-4xl">
+              <h2 className="mt-2 font-hero text-2xl font-bold tracking-[-0.03em] md:text-4xl">
                 Ready for a packaging partner you can trust?
               </h2>
             </div>

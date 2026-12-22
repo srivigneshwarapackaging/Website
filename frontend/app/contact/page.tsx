@@ -52,13 +52,13 @@ export default async function ContactPage() {
             <p className="mt-8 flex items-center gap-3 text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-copper-dark sm:mt-10">
               <span aria-hidden="true" className="h-px w-7 bg-copper" />{contact.eyebrow}
             </p>
-            <h1 className="mt-5 max-w-4xl font-display text-[clamp(3.4rem,7vw,6rem)] leading-[0.98] tracking-tight text-charcoal">
+            <h1 className="mt-5 max-w-4xl text-balance font-hero text-[clamp(2.5rem,5vw,5rem)] font-bold leading-[1.03] tracking-[-0.035em] text-charcoal">
               {contact.title}
             </h1>
             <p className="mt-7 max-w-2xl text-base leading-8 text-text-secondary sm:text-lg sm:leading-9">
               {contact.description}
             </p>
-            <a href="#contact" className="mt-8 inline-flex min-h-11 items-center gap-3 bg-copper px-6 text-sm font-semibold text-white transition-colors hover:bg-copper-dark focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper">
+            <a href="#contact" className="mt-8 inline-flex min-h-11 items-center gap-3 rounded-[10px] bg-copper px-6 text-sm font-semibold text-white transition-colors hover:bg-copper-dark focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper">
               Start your enquiry <span aria-hidden="true">↓</span>
             </a>
           </div>
@@ -76,7 +76,7 @@ export default async function ContactPage() {
             <p className="flex items-center gap-3 text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-copper-dark">
               <span aria-hidden="true" className="h-px w-7 bg-copper" />Support
             </p>
-            <h2 className="mt-5 font-display text-[clamp(2.8rem,5vw,4.5rem)] leading-[1.02] tracking-tight text-charcoal">
+            <h2 className="mt-5 font-hero text-[clamp(2.25rem,4vw,4.25rem)] font-bold leading-[1.05] tracking-[-0.03em] text-charcoal">
               How can we help?
             </h2>
             <p className="mt-5 max-w-2xl text-base leading-8 text-text-secondary">
@@ -86,7 +86,7 @@ export default async function ContactPage() {
             <div className="mt-10 grid gap-4 md:grid-cols-3">
               <article id="packaging-help" className="scroll-mt-8 border border-charcoal/10 bg-white p-6 sm:p-8">
                 <p className="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-copper-dark">01 / Packaging &amp; orders</p>
-                <h3 className="mt-5 font-display text-3xl leading-tight text-charcoal">Product or order issue?</h3>
+                <h3 className="mt-5 font-hero text-xl font-bold leading-tight tracking-[-0.02em] text-charcoal">Product or order issue?</h3>
                 <p className="mt-4 text-sm leading-7 text-text-secondary">
                   Call or WhatsApp us. Please include your company name, order reference and a photo if it helps explain the issue.
                 </p>
@@ -98,7 +98,7 @@ export default async function ContactPage() {
 
               <article id="website-help" className="scroll-mt-8 border border-charcoal/10 bg-white p-6 sm:p-8">
                 <p className="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-copper-dark">02 / Website help</p>
-                <h3 className="mt-5 font-display text-3xl leading-tight text-charcoal">Form not working?</h3>
+                <h3 className="mt-5 font-hero text-xl font-bold leading-tight tracking-[-0.02em] text-charcoal">Form not working?</h3>
                 <p className="mt-4 text-sm leading-7 text-text-secondary">
                   Email us the page link, a short description of what happened and a screenshot if possible. Please do not send payment details.
                 </p>
@@ -107,7 +107,7 @@ export default async function ContactPage() {
 
               <article id="privacy-help" className="scroll-mt-8 border border-charcoal/10 bg-white p-6 sm:p-8">
                 <p className="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-copper-dark">03 / Privacy &amp; email</p>
-                <h3 className="mt-5 font-display text-3xl leading-tight text-charcoal">Privacy request?</h3>
+                <h3 className="mt-5 font-hero text-xl font-bold leading-tight tracking-[-0.02em] text-charcoal">Privacy request?</h3>
                 <p className="mt-4 text-sm leading-7 text-text-secondary">
                   Ask about your information or request that business emails stop. We may need to verify the email address involved.
                 </p>

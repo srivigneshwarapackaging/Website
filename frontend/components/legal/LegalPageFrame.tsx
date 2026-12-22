@@ -46,7 +46,7 @@ export function LegalPageFrame({
             <p className="mt-8 flex items-center gap-3 text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-copper-dark sm:mt-10">
               <span aria-hidden="true" className="h-px w-7 bg-copper" />{eyebrow}
             </p>
-            <h1 className="mt-5 max-w-4xl font-display text-[clamp(3.4rem,7vw,6rem)] leading-[0.98] tracking-tight text-charcoal">
+            <h1 className="mt-5 max-w-4xl text-balance font-hero text-[clamp(2.5rem,5vw,5rem)] font-bold leading-[1.03] tracking-[-0.035em] text-charcoal">
               {title}
             </h1>
             <p className="mt-7 max-w-2xl text-base leading-8 text-text-secondary sm:text-lg sm:leading-9">{introduction}</p>
@@ -69,7 +69,7 @@ export function LegalPageFrame({
             </ol>
           </nav>
 
-          <article className="min-w-0 max-w-[760px] text-[0.94rem] leading-[1.85] text-text-secondary sm:text-base [&_a]:break-words [&_a]:font-medium [&_a]:text-copper-dark [&_a]:underline [&_a]:decoration-copper/50 [&_a]:underline-offset-4 hover:[&_a]:text-charcoal [&_h2]:font-display [&_h2]:text-[clamp(1.8rem,3vw,2.35rem)] [&_h2]:leading-tight [&_h2]:text-charcoal [&_li]:pl-1 [&_p]:mt-4 [&_section]:scroll-mt-8 [&_section]:border-b [&_section]:border-charcoal/10 [&_section]:py-9 first:[&_section]:pt-0 last:[&_section]:border-b-0">
+          <article className="min-w-0 max-w-[760px] text-[0.94rem] leading-[1.85] text-text-secondary sm:text-base [&_a]:break-words [&_a]:font-medium [&_a]:text-copper-dark [&_a]:underline [&_a]:decoration-copper/50 [&_a]:underline-offset-4 hover:[&_a]:text-charcoal [&_h2]:font-hero [&_h2]:text-[clamp(1.4rem,2.2vw,1.75rem)] [&_h2]:font-bold [&_h2]:leading-tight [&_h2]:tracking-[-0.02em] [&_h2]:text-charcoal [&_li]:pl-1 [&_p]:mt-4 [&_section]:scroll-mt-8 [&_section]:border-b [&_section]:border-charcoal/10 [&_section]:py-9 first:[&_section]:pt-0 last:[&_section]:border-b-0">
             {children}
           </article>
         </div>
