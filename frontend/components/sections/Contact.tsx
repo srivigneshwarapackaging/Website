@@ -31,7 +31,7 @@ export function ContactSection({
         <ScrollReveal kind="fade" className="mb-10 grid gap-6 md:mb-14 lg:grid-cols-[1.2fr_1fr] lg:items-end lg:gap-16">
           <div>
             <Eyebrow>{data.eyebrow}</Eyebrow>
-            <h2 className="max-w-2xl font-body text-[clamp(2.75rem,5.5vw,6rem)] font-normal leading-[0.98] tracking-[-0.055em] text-[#191817]">
+            <h2 className="max-w-2xl font-hero text-[clamp(2.25rem,4vw,4.25rem)] font-bold leading-[1.05] tracking-[-0.03em] text-text-primary">
               {data.title}
             </h2>
           </div>
@@ -46,8 +46,8 @@ export function ContactSection({
             <h3 className="mt-4 max-w-sm font-body text-2xl font-normal leading-[1.2] tracking-[-0.025em]">{data.infoHeadline}</h3>
             <p className="mt-4 text-sm leading-relaxed text-white/70">{data.infoSubtext}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href={waLink} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 bg-copper px-5 text-sm font-semibold transition-colors hover:bg-copper-light focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper-light"><MessageCircle size={16} /> WhatsApp us</a>
-              <a href={`tel:${data.phone.replace(/\s/g, "")}`} className="inline-flex min-h-11 items-center gap-2 border border-white/20 px-5 text-sm font-semibold text-white transition-colors hover:border-copper-light hover:text-copper-light focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper-light"><Phone size={15} /> Call now</a>
+              <a href={waLink} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-copper px-5 text-sm font-semibold transition-colors hover:bg-copper-light focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper-light"><MessageCircle size={16} /> WhatsApp us</a>
+              <a href={`tel:${data.phone.replace(/\s/g, "")}`} className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-white/20 px-5 text-sm font-semibold text-white transition-colors hover:border-copper-light hover:text-copper-light focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper-light"><Phone size={15} /> Call now</a>
             </div>
             <ul className="mt-10 border-t border-white/15">
               <ContactRow icon={Phone} label="Phone" value={data.phone} href={`tel:${data.phone.replace(/\s/g, "")}`} />

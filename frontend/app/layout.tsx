@@ -45,10 +45,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body
-        className={`${display.variable} ${hero.variable} ${body.variable} font-body bg-white text-text-primary antialiased`}
-      >
+    // The font variables must sit on <html>: tokens.css reads them from :root.
+    <html lang="en" className={`${display.variable} ${hero.variable} ${body.variable}`}>
+      <body className="font-body bg-white text-text-primary antialiased">
         <a href="#main-content" className="skip-link">
           Skip to content
         </a>

@@ -46,7 +46,7 @@ export function WhyChooseUs({ data }: { data: import("@/shared/types/homepage").
                   {String(index + 1).padStart(2, "0")}
                 </span>
               </div>
-              <h3 className="font-hero text-xl font-bold uppercase leading-tight tracking-[0.01em] text-text-primary md:col-span-4 md:text-2xl">
+              <h3 className="font-hero text-xl font-bold uppercase leading-tight tracking-[0.01em] text-text-primary md:col-span-4 lg:text-2xl">
                 {block.title}
               </h3>
               <p className="max-w-xl text-base leading-relaxed text-text-secondary md:col-span-6">

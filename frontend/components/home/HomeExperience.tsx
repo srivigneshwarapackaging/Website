@@ -119,7 +119,7 @@ export function HomeExperience({ content }: { content: SiteContentData }) {
         <section className="bg-[#f5f1e8] py-20 md:py-28 lg:py-36">
           <div className="mx-auto grid w-full max-w-[1400px] gap-10 px-6 md:px-8 lg:grid-cols-12 lg:px-16">
             <p className="text-[0.64rem] font-medium uppercase tracking-[0.22em] text-[#8f5a32] lg:col-span-2">{content.homepage.belief.eyebrow}</p>
-            <h2 className="max-w-4xl font-body text-[clamp(3rem,6vw,7rem)] font-normal leading-[0.91] tracking-[-0.07em] text-[#191817] lg:col-span-7">{content.homepage.belief.title}</h2>
+            <h2 className="max-w-4xl font-body text-[clamp(2.6rem,5.6vw,6rem)] font-normal leading-[0.98] tracking-[-0.04em] [word-spacing:0.08em] text-[#191817] lg:col-span-7">{content.homepage.belief.title}</h2>
             <p className="self-end text-[1rem] leading-[1.75] text-[#5e5954] lg:col-span-3">{content.homepage.belief.description}</p>
           </div>
         </section>

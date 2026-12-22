@@ -23,21 +23,26 @@ const TIMELINE = [
 export function AboutSection({
   data,
   showFullPageLink = false,
+  showHeading = true,
 }: {
   data: AboutContent;
   showFullPageLink?: boolean;
+  /** Off on /about, where the page title already says the same thing. */
+  showHeading?: boolean;
 }) {
   const reduced = useReducedMotion();
 
   return (
     <div>
       <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
-        <div className="lg:col-span-5">
-          <Eyebrow>{data.eyebrow}</Eyebrow>
-          <h2 className="font-hero text-[clamp(2.25rem,4vw,4.25rem)] font-bold leading-[1.05] tracking-[-0.03em] text-text-primary">
-            {data.title}
-          </h2>
-        </div>
+        {showHeading && (
+          <div className="lg:col-span-5">
+            <Eyebrow>{data.eyebrow}</Eyebrow>
+            <h2 className="font-hero text-[clamp(2.25rem,4vw,4.25rem)] font-bold leading-[1.05] tracking-[-0.03em] text-text-primary">
+              {data.title}
+            </h2>
+          </div>
+        )}
 
         <div className="lg:col-span-7">
           <p className="whitespace-pre-line text-lg leading-[1.7] text-text-secondary">
