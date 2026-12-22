@@ -32,15 +32,20 @@ import {
  * size entered. Frames are drawn only while something is changing.
  */
 
-export type BoxPly = "3" | "5" | "7" | "diecut";
+export type BoxBoard = "3" | "5" | "7" | "diecut" | "B" | "C" | "E" | "BC";
 export type BoxPrint = "plain" | "one-color" | "multi-color";
 
 export interface BoxState {
   length: number;
   width: number;
   height: number;
-  ply: BoxPly;
+  /** A construction, or a single named flute profile. */
+  board: BoxBoard;
   print: BoxPrint;
+  /** Words printed on the front. */
+  words?: string;
+  /** Dimension lines and labels. */
+  dimensions: boolean;
   open: boolean;
   wall: boolean;
 }
@@ -54,11 +59,15 @@ export interface BoxLabels {
 type Flute = "A" | "B" | "C" | "E";
 
 /** Typical board thickness, and the flutes from the outside in. */
-const WALLS: Record<BoxPly, { mm: number; flutes: Flute[] }> = {
+const WALLS: Record<BoxBoard, { mm: number; flutes: Flute[] }> = {
   "3": { mm: 3.8, flutes: ["C"] },
   "5": { mm: 6.6, flutes: ["B", "C"] },
   "7": { mm: 11.5, flutes: ["A", "B", "C"] },
   diecut: { mm: 1.5, flutes: ["E"] },
+  B: { mm: 2.8, flutes: ["B"] },
+  C: { mm: 3.8, flutes: ["C"] },
+  E: { mm: 1.5, flutes: ["E"] },
+  BC: { mm: 6.6, flutes: ["B", "C"] },
 };
 
 /** Waves per texture tile and relative depth. One tile covers 31.25 mm. */
@@ -176,7 +185,7 @@ function drawArrow(ctx: CanvasRenderingContext2D, x: number, y: number, s: numbe
   ctx.fill();
 }
 
-function printTexture(print: BoxPrint, w: number, h: number, font: string, logo: boolean) {
+function printTexture(print: BoxPrint, w: number, h: number, font: string, text: string) {
   const k = 1024 / Math.max(w, h);
   const W = Math.max(32, Math.round(w * k));
   const H = Math.max(32, Math.round(h * k));
@@ -194,7 +203,7 @@ function printTexture(print: BoxPrint, w: number, h: number, font: string, logo:
 
   if (print === "one-color") {
     ctx.fillStyle = "rgba(38,28,20,0.86)";
-    if (logo) words("YOUR LOGO", W / 2, H * 0.46, W * 0.66, unit * 0.2);
+    if (text) words(text, W / 2, H * 0.46, W * 0.66, unit * 0.2);
     const s = unit * 0.12;
     const x = W - unit * 0.14;
     const y = H - unit * 0.3;
@@ -220,7 +229,7 @@ function printTexture(print: BoxPrint, w: number, h: number, font: string, logo:
     ctx.lineTo(W, H);
     ctx.fill();
     ctx.fillStyle = "#f7efe2";
-    if (logo) words("YOUR BRAND", W / 2, H * 0.36, W * 0.7, unit * 0.2);
+    if (text) words(text, W / 2, H * 0.36, W * 0.7, unit * 0.2);
   }
   const texture = new CanvasTexture(el);
   texture.colorSpace = SRGBColorSpace;
@@ -297,7 +306,7 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     const raw = [target.length, target.width, target.height].map((n) => (Number.isFinite(n) && n > 0 ? n : 1));
     const max = Math.max(...raw);
     const [l, w, h] = raw.map((n) => Math.max(n, max * 0.06));
-    return { l, w, h, t: Math.min(WALLS[target.ply].mm, Math.min(l, w, h) * 0.12) };
+    return { l, w, h, t: Math.min(WALLS[target.board].mm, Math.min(l, w, h) * 0.12) };
   };
   Object.assign(now, goalSize());
 
@@ -338,7 +347,7 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     flaps = [];
     tape = [];
     const { l, w, h, t } = now;
-    const mailer = target.ply === "diecut";
+    const mailer = target.board === "diecut";
     const inner = w - 2 * t;
 
     add(box, panel(l - 2 * t, inner, t), 0, t / 2, 0, 0, -Math.PI / 2);
@@ -411,19 +420,20 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
   let printKey = "";
   const reprint = () => {
     const { l, w, h } = goalSize();
-    const key = target.print === "plain" ? "plain" : [target.print, l, w, h].join();
+    const key = target.print === "plain" ? "plain" : [target.print, target.words, l, w, h].join();
     if (key === printKey) return;
     printKey = key;
+    const front = target.words ?? (target.print === "one-color" ? "YOUR LOGO" : "YOUR BRAND");
     inkMaterials.forEach((material, i) => {
       const old = material.map;
-      material.map = key === "plain" ? null : printTexture(target.print, i ? w : l, h, options.font, i === 0);
+      material.map = key === "plain" ? null : printTexture(target.print, i ? w : l, h, options.font, i === 0 ? front : "");
       if (!old !== !material.map) material.needsUpdate = true;
       old?.dispose();
     });
   };
 
   const edges = () => {
-    const { flutes } = WALLS[target.ply];
+    const { flutes } = WALLS[target.board];
     for (const [material, waves] of [[ends, true], [sides, false]] as const) {
       const old = material.map;
       material.map = edgeTexture(flutes, waves);
@@ -462,9 +472,9 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     for (const strip of tape) strip.visible = sealed > 0.01;
 
     // Frame the box plus whatever the flaps add to it.
-    const reach = target.ply === "diecut" ? w * 0.95 : w * 0.42;
+    const reach = target.board === "diecut" ? w * 0.95 : w * 0.42;
     const tall = h + reach * now.open;
-    const spread = target.ply === "diecut" ? 0 : Math.min(w, l) * 0.42 * now.open;
+    const spread = target.board === "diecut" ? 0 : Math.min(w, l) * 0.42 * now.open;
     const radius = Math.hypot(l + spread, w + spread, tall) / 2;
     const scale = 1 / radius;
     box.scale.setScalar(scale);
@@ -478,7 +488,11 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     const fit = margin / Math.sin(Math.min(half, Math.atan(Math.tan(half) * aspect)));
     const centre = new Vector3(0, (tall / 2) * scale, 0);
     const close = wallPivot.localToWorld(wallPoint.clone());
-    const near = Math.max((now.t * scale * 6.5) / Math.tan(half), 0.05);
+    // One zoom for every board, so a thin wall looks thinner than a thick one.
+    // Only the 1.5 mm mailer gets closer. Shrinks along with a capped wall.
+    const board = WALLS[target.board].mm;
+    const framed = (target.board === "diecut" ? 2 : 3.6) * (goalSize().t / board);
+    const near = Math.max((framed * scale * 6.5) / Math.tan(half), 0.05);
     const z = smooth(now.wall);
     const look = centre.lerp(close, z);
     // Interpolate distance geometrically so the zoom feels even.
@@ -520,7 +534,7 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     } else {
       lines.geometry.setAttribute("position", new Float32BufferAttribute(values, 3));
     }
-    const dims = now.wall < 0.05;
+    const dims = target.dimensions && now.wall < 0.05;
     lines.visible = dims;
     const a = place(labels.length, [0, y, zl], [0, 15], dims && Math.abs(cos) > 0.2);
     const b = place(labels.width, [xw, y, 0], [0, 15], dims && Math.abs(sin) > 0.2);
@@ -602,9 +616,9 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     update(next: BoxState) {
       const previous = target;
       target = { ...next };
-      if (previous.ply !== next.ply) edges();
+      if (previous.board !== next.board) edges();
       reprint();
-      if (previous.ply !== next.ply || previous.print !== next.print) dirty = true;
+      if (previous.board !== next.board || previous.print !== next.print) dirty = true;
       if (previous.wall !== next.wall) {
         // Come round to the front by the shortest way.
         const view = next.wall ? WALL_VIEW : REST;

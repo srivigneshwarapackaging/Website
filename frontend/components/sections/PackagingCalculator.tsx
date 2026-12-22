@@ -253,7 +253,7 @@ export function PackagingCalculator({
       length={lenMm}
       width={widMm}
       height={hgtMm}
-      ply={ply}
+      board={ply}
       print={printType}
       label={`Preview of a ${PLY_DETAILS[ply].label} box, ${length} by ${width} by ${height} ${unit}.`}
       dimensionText={{

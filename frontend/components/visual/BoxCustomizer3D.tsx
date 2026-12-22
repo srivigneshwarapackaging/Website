@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useState, useRef, type CSSProperties, type PointerEvent } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Eyebrow } from "@/components/design-system/Eyebrow";
+import { BoxStage } from "@/components/lab/BoxStage";
 
 /**
  * Board & flute explorer — §18
  * One question answered: what does the wall of the box actually look like, and
- * what does each flute profile do. The box is a real CSS 3D object you can
- * turn; everything else is hairlines and type.
+ * what does each flute profile do. The box is the same 3D model as step 03;
+ * picking a profile zooms in on its cut edge. Both it and the cross-section
+ * use the wave count and thickness listed below.
  *
  * The ECT and burst figures below are published reference ranges for each
  * flute profile, not measurements of a specific order — the copy says so.
@@ -25,8 +26,11 @@ export interface FluteProfile {
   ectRating: string;
   burstIndex: string;
   bestFor: string;
-  accent: string;
-  svgWave: string;
+  /** Which board the 3D box is drawn in. */
+  board: "B" | "C" | "E" | "BC";
+  layers: string;
+  /** From the outside in: waves per metre and depth in mm. */
+  waves: { perMeter: number; depth: number }[];
 }
 
 export const FLUTE_PROFILES: FluteProfile[] = [
@@ -40,9 +44,9 @@ export const FLUTE_PROFILES: FluteProfile[] = [
     ectRating: "32 – 44 ECT",
     burstIndex: "200 – 275 psi",
     bestFor: "Standard shipping cartons, FMCG goods, master packaging.",
-    accent: "#B87333",
-    svgWave:
-      "M 0 15 Q 12.5 0 25 15 T 50 15 T 75 15 T 100 15 T 125 15 T 150 15 T 175 15 T 200 15",
+    board: "C",
+    layers: "2 liners, 1 flute, about 4 mm",
+    waves: [{ perMeter: 128, depth: 3.8 }],
   },
   {
     id: "b-flute",
@@ -54,9 +58,9 @@ export const FLUTE_PROFILES: FluteProfile[] = [
     ectRating: "32 – 40 ECT",
     burstIndex: "175 – 250 psi",
     bestFor: "High-graphic retail boxes, canned foods, die-cut mailers.",
-    accent: "#D4A574",
-    svgWave:
-      "M 0 12 Q 8 0 16 12 T 32 12 T 48 12 T 64 12 T 80 12 T 96 12 T 112 12 T 128 12 T 144 12 T 160 12 T 176 12 T 192 12 T 200 12",
+    board: "B",
+    layers: "2 liners, 1 flute, about 3 mm",
+    waves: [{ perMeter: 164, depth: 2.8 }],
   },
   {
     id: "e-flute",
@@ -68,9 +72,9 @@ export const FLUTE_PROFILES: FluteProfile[] = [
     ectRating: "26 – 32 ECT",
     burstIndex: "150 – 200 psi",
     bestFor: "Premium e-commerce mailers, cosmetics, electronics, retail packs.",
-    accent: "#8B5A2B",
-    svgWave:
-      "M 0 8 Q 5 0 10 8 T 20 8 T 30 8 T 40 8 T 50 8 T 60 8 T 70 8 T 80 8 T 90 8 T 100 8 T 110 8 T 120 8 T 130 8 T 140 8 T 150 8 T 160 8 T 170 8 T 180 8 T 190 8 T 200 8",
+    board: "E",
+    layers: "2 liners, 1 fine flute, about 1.5 mm",
+    waves: [{ perMeter: 295, depth: 1.5 }],
   },
   {
     id: "bc-flute",
@@ -82,97 +86,60 @@ export const FLUTE_PROFILES: FluteProfile[] = [
     ectRating: "48 – 71 ECT",
     burstIndex: "350 – 500 psi",
     bestFor: "Industrial machinery, automotive parts, export bulk containers.",
-    accent: "#5E3B1A",
-    svgWave:
-      "M 0 22 Q 10 0 20 22 T 40 22 T 60 22 T 80 22 T 100 22 T 120 22 T 140 22 T 160 22 T 180 22 T 200 22",
+    board: "BC",
+    layers: "3 liners, 2 flutes, about 7 mm",
+    waves: [{ perMeter: 164, depth: 2.8 }, { perMeter: 128, depth: 3.8 }],
   },
 ];
 
-const KRAFT_FRONT = "linear-gradient(135deg, #E6D0B3 0%, #D4A574 45%, #B87333 100%)";
-const KRAFT_SIDE = "linear-gradient(135deg, #B87333 0%, #8B5A2B 60%, #68411D 100%)";
-const KRAFT_TOP = "linear-gradient(135deg, #EAD7BE 0%, #DDB689 100%)";
-const FLUTE_PATTERN =
-  "repeating-linear-gradient(90deg, rgba(139,90,43,0) 0px, rgba(139,90,43,0) 5px, rgba(139,90,43,0.28) 5px, rgba(139,90,43,0.28) 6px)";
+/**
+ * End-on view of the board. Every profile is drawn at the same scale, so a
+ * fine flute looks fine and a double wall looks twice the board.
+ */
+function CrossSection({ profile, className }: { profile: FluteProfile; className?: string }) {
+  const span = 60; // mm of board shown
+  const liner = 0.35;
+  const paper = 0.28;
+  const lines: number[] = [];
+  const paths: string[] = [];
+  let y = 0;
+  for (const wave of profile.waves) {
+    lines.push(y);
+    const top = y + liner;
+    const mid = top + wave.depth / 2;
+    const swing = wave.depth / 2 - paper / 2;
+    const points: string[] = [];
+    for (let x = 0; x <= span; x += 0.25) {
+      const at = mid - Math.cos((x / 1000) * wave.perMeter * Math.PI * 2) * swing;
+      points.push(`${x} ${at.toFixed(3)}`);
+    }
+    paths.push(`M${points.join("L")}`);
+    y = top + wave.depth;
+  }
+  lines.push(y);
+  const total = y + liner;
+  const frame = 8;
 
-const CONTROL_BASE =
-  "inline-flex min-h-[40px] items-center rounded-[10px] border px-4 text-[0.75rem] font-semibold transition-colors duration-[250ms] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-copper";
+  return (
+    <svg
+      viewBox={`0 ${(total - frame) / 2} ${span} ${frame}`}
+      className={cn("block w-full", className)}
+      role="img"
+      aria-label={`${profile.name} from the side: ${profile.layers}`}
+    >
+      {paths.map((d) => (
+        <path key={d.slice(0, 40)} d={d} fill="none" stroke="#A5632A" strokeWidth={paper} strokeLinejoin="round" />
+      ))}
+      {lines.map((top) => (
+        <rect key={top} x="0" y={top} width={span} height={liner} fill="#8B5A2B" />
+      ))}
+    </svg>
+  );
+}
 
 export function BoxCustomizer3D({ className }: { className?: string }) {
-  const reduced = useReducedMotion();
-  const [selectedFlute, setSelectedFlute] = useState<FluteProfile>(
-    FLUTE_PROFILES[0]
-  );
-  const [spinRequested, setSpinRequested] = useState(true);
-  const [isFlapOpen, setIsFlapOpen] = useState(false);
-  const [rotation, setRotation] = useState({ x: -18, y: 35 });
-  const [isDragging, setIsDragging] = useState(false);
-  const dragStart = useRef({ x: 0, y: 0 });
-
-  // Reduced motion never auto-rotates; you can still turn it by hand.
-  const isSpinning = spinRequested && !reduced;
-
-  // Keep one orientation for both automatic rotation and manual dragging.
-  // Pausing must not jump back to an unrelated CSS keyframe or stored angle.
-  useEffect(() => {
-    if (!isSpinning) return;
-    let frame: number;
-    let previous: number | undefined;
-    const tick = (time: number) => {
-      if (previous !== undefined) {
-        const elapsed = Math.min(time - previous, 64);
-        setRotation((value) => ({ ...value, y: (value.y + elapsed * 360 / 22000) % 360 }));
-      }
-      previous = time;
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [isSpinning]);
-
-  // Mouse and pen only — hijacking touchmove would trap page scrolling
-  // inside a 380px tall stage on a phone.
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === "touch") return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setSpinRequested(false);
-    setIsDragging(true);
-    dragStart.current = { x: event.clientX, y: event.clientY };
-  };
-
-  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (!isDragging) return;
-    const deltaX = event.clientX - dragStart.current.x;
-    const deltaY = event.clientY - dragStart.current.y;
-    setRotation((prev) => ({
-      x: Math.max(-60, Math.min(60, prev.x - deltaY * 0.4)),
-      y: prev.y + deltaX * 0.4,
-    }));
-    dragStart.current = { x: event.clientX, y: event.clientY };
-  };
-
-  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-    setIsDragging(false);
-  };
-
-  const boxWidth = 200;
-  const boxHeight = 170;
-  const boxDepth = 150;
-  const halfW = boxWidth / 2;
-  const halfH = boxHeight / 2;
-  const halfD = boxDepth / 2;
-
-  const faceStyle = (custom: CSSProperties): CSSProperties => ({
-    position: "absolute",
-    left: "50%",
-    top: "50%",
-    transformOrigin: "center center",
-    backfaceVisibility: "visible",
-    boxShadow: "inset 0 0 40px rgba(0,0,0,0.16)",
-    ...custom,
-  });
+  const [selectedFlute, setSelectedFlute] = useState<FluteProfile>(FLUTE_PROFILES[0]);
+  const [picks, setPicks] = useState(0);
 
   const specs = [
     { term: "Board caliper", value: selectedFlute.thickness },
@@ -185,190 +152,33 @@ export function BoxCustomizer3D({ className }: { className?: string }) {
   return (
     <div className={cn(className)}>
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-6">
-        <div className="max-w-2xl">
-          <Eyebrow>Step 02 · Board &amp; flute</Eyebrow>
-          <h2 className="font-hero text-[clamp(1.75rem,3vw,2.75rem)] font-bold leading-[1.08] tracking-[-0.03em] text-text-primary">
-            What the wall of the box is made of.
-          </h2>
-          <p className="mt-4 text-base leading-relaxed text-text-secondary">
-            Flute is the wave between the liners. A finer flute prints better; a
-            deeper flute carries more. Turn the box, then pick a profile to see
-            the cross-section change.
-          </p>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setSpinRequested((value) => !value)}
-            aria-pressed={isSpinning}
-            className={cn(
-              CONTROL_BASE,
-              isSpinning
-                ? "border-copper/45 bg-copper/[0.06] text-copper-dark"
-                : "border-charcoal/15 text-text-secondary hover:border-copper hover:text-copper"
-            )}
-          >
-            {isSpinning ? "Stop rotation" : "Rotate"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsFlapOpen((value) => !value)}
-            aria-pressed={isFlapOpen}
-            className={cn(
-              CONTROL_BASE,
-              isFlapOpen
-                ? "border-copper/45 bg-copper/[0.06] text-copper-dark"
-                : "border-charcoal/15 text-text-secondary hover:border-copper hover:text-copper"
-            )}
-          >
-            {isFlapOpen ? "Close flap" : "Open flap"}
-          </button>
-        </div>
+      <div className="max-w-2xl">
+        <Eyebrow>Step 02 · Board &amp; flute</Eyebrow>
+        <h2 className="font-hero text-[clamp(1.75rem,3vw,2.75rem)] font-bold leading-[1.08] tracking-[-0.03em] text-text-primary">
+          What the wall of the box is made of.
+        </h2>
+        <p className="mt-4 text-base leading-relaxed text-text-secondary">
+          Flute is the wave between the liners. A finer flute prints better; a
+          deeper flute carries more. Pick a profile to see its cut edge up close.
+        </p>
       </div>
 
       <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:gap-10">
-        {/* 3D stage */}
-        <div
-          className="relative flex h-[320px] w-full select-none items-center justify-center overflow-hidden rounded-[14px] border border-charcoal/10 bg-alabaster md:h-[380px] lg:col-span-7"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
-          style={{ cursor: isDragging ? "grabbing" : "grab" }}
-        >
-          {/* Faint measuring grid */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 opacity-[0.5]"
-            style={{
-              backgroundImage:
-                "linear-gradient(rgba(23,23,23,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(23,23,23,0.05) 1px, transparent 1px)",
-              backgroundSize: "32px 32px",
-            }}
+        <div className="lg:col-span-7">
+          <BoxStage
+            length={300}
+            width={220}
+            height={200}
+            board={selectedFlute.board}
+            print="one-color"
+            words="SRI VIGNESHWARA"
+            label={`Corrugated box in ${selectedFlute.name}.`}
+            wallNote={`${selectedFlute.name}: ${selectedFlute.layers}`}
+            wallCue={picks}
+            startOpen
+            fallback={<CrossSection profile={selectedFlute} className="max-w-md px-6" />}
+            className="h-[320px] md:h-[420px]"
           />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute bottom-12 h-14 w-64 rounded-full bg-charcoal/10 blur-xl"
-            style={{ transform: "scaleY(0.4)" }}
-          />
-
-          <div
-            className="relative"
-            style={{
-              perspective: 1200,
-              width: boxWidth,
-              height: boxHeight,
-              transform: "translateY(20px) scale(0.8)",
-            }}
-          >
-            <div
-              className="relative"
-              style={{
-                width: boxWidth,
-                height: boxHeight,
-                transformStyle: "preserve-3d",
-                transform: `rotateX(${rotation.x}deg) rotateY(${rotation.y}deg)`,
-              }}
-            >
-              {/* Front */}
-              <div
-                style={faceStyle({
-                  width: boxWidth,
-                  height: boxHeight,
-                  marginLeft: -halfW,
-                  marginTop: -halfH,
-                  background: `${FLUTE_PATTERN}, ${KRAFT_FRONT}`,
-                  transform: `translateZ(${halfD}px)`,
-                  borderRadius: 4,
-                })}
-              >
-                <div className="absolute inset-x-4 top-4 flex items-baseline justify-between border-b border-copper-dark/25 pb-2">
-                  <span className="text-[0.5rem] font-bold uppercase tracking-[0.18em] text-charcoal/80">
-                    Sri Vigneshwara
-                  </span>
-                  <span className="text-[0.5rem] font-bold uppercase tracking-[0.14em] text-charcoal/60">
-                    {selectedFlute.name}
-                  </span>
-                </div>
-                <div
-                  className="absolute inset-x-0 top-1/2 h-5 -translate-y-1/2"
-                  style={{ background: selectedFlute.accent, opacity: 0.9 }}
-                />
-              </div>
-
-              {/* Back */}
-              <div
-                style={faceStyle({
-                  width: boxWidth,
-                  height: boxHeight,
-                  marginLeft: -halfW,
-                  marginTop: -halfH,
-                  background: `${FLUTE_PATTERN}, ${KRAFT_FRONT}`,
-                  transform: `rotateY(180deg) translateZ(${halfD}px)`,
-                  borderRadius: 4,
-                })}
-              />
-
-              {/* Right */}
-              <div
-                style={faceStyle({
-                  width: boxDepth,
-                  height: boxHeight,
-                  marginLeft: -halfD,
-                  marginTop: -halfH,
-                  background: `${FLUTE_PATTERN}, ${KRAFT_SIDE}`,
-                  transform: `rotateY(90deg) translateZ(${halfW}px)`,
-                  borderRadius: 4,
-                })}
-              />
-
-              {/* Left */}
-              <div
-                style={faceStyle({
-                  width: boxDepth,
-                  height: boxHeight,
-                  marginLeft: -halfD,
-                  marginTop: -halfH,
-                  background: `${FLUTE_PATTERN}, ${KRAFT_SIDE}`,
-                  transform: `rotateY(-90deg) translateZ(${halfW}px)`,
-                  borderRadius: 4,
-                })}
-              />
-
-              {/* Full-depth lid, hinged to the back wall's top edge.
-                  Its local top edge stays at y=-halfH, z=-halfD at every angle. */}
-              <div
-                style={faceStyle({
-                  width: boxWidth,
-                  height: boxDepth,
-                  marginLeft: -halfW,
-                  marginTop: 0,
-                  transformOrigin: "top center",
-                  background: `${FLUTE_PATTERN}, ${KRAFT_TOP}`,
-                  transform: `translateY(${-halfH}px) translateZ(${-halfD}px) rotateX(${isFlapOpen ? 155 : 90}deg)`,
-                  transition: reduced ? "none" : "transform 0.5s cubic-bezier(0.22, 1, 0.36, 1)",
-                })}
-              />
-
-              {/* Bottom */}
-              <div
-                style={faceStyle({
-                  width: boxWidth,
-                  height: boxDepth,
-                  marginLeft: -halfW,
-                  marginTop: -halfD,
-                  background: KRAFT_SIDE,
-                  transform: `rotateX(-90deg) translateZ(${halfH}px)`,
-                })}
-              />
-            </div>
-          </div>
-
-          <p className="pointer-events-none absolute bottom-4 left-5 text-[0.7rem] text-text-muted">
-            Drag to turn
-          </p>
         </div>
 
         {/* Profile picker + specification */}
@@ -384,7 +194,10 @@ export function BoxCustomizer3D({ className }: { className?: string }) {
                 <button
                   key={flute.id}
                   type="button"
-                  onClick={() => setSelectedFlute(flute)}
+                  onClick={() => {
+                    setSelectedFlute(flute);
+                    setPicks((count) => count + 1);
+                  }}
                   aria-pressed={isActive}
                   className={cn(
                     "flex min-h-[64px] flex-col items-start justify-center rounded-[10px] border px-4 py-3 text-left transition-colors duration-[250ms] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-copper",
@@ -420,28 +233,7 @@ export function BoxCustomizer3D({ className }: { className?: string }) {
               </span>
             </div>
 
-            <div className="mt-4 flex h-16 w-full flex-col justify-between overflow-hidden rounded-[6px] border border-charcoal/10 bg-pearl px-2 py-1.5">
-              <div className="h-1.5 w-full rounded-sm bg-charcoal/15" />
-              <svg
-                viewBox="0 0 200 30"
-                className="h-8 w-full overflow-visible"
-                preserveAspectRatio="none"
-                aria-hidden
-              >
-                <motion.path
-                  key={selectedFlute.id}
-                  initial={reduced ? false : { pathLength: 0, opacity: 0 }}
-                  animate={{ pathLength: 1, opacity: 1 }}
-                  transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-                  d={selectedFlute.svgWave}
-                  fill="none"
-                  stroke={selectedFlute.accent}
-                  strokeWidth="3.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-              <div className="h-1.5 w-full rounded-sm bg-charcoal/15" />
-            </div>
+            <CrossSection profile={selectedFlute} className="mt-4" />
 
             <p className="mt-4 text-[0.85rem] leading-relaxed text-text-secondary">
               {selectedFlute.bestFor}
