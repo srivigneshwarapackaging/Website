@@ -15,7 +15,7 @@ export function Eyebrow({ children, className, showLine = true }: EyebrowProps) 
     <p
       className={cn(
         "inline-flex items-center gap-3",
-        "text-[11px] font-bold uppercase tracking-[0.15em] text-copper mb-5",
+        "text-[11px] font-bold uppercase tracking-[0.15em] text-copper-dark mb-5",
         className
       )}
     >

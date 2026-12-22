@@ -24,7 +24,7 @@ export function MaterialFilm({ data }: { data: import("@/shared/types/homepage")
           <motion.div {...reveal(0)} className="lg:col-span-4">
             <p className="text-[0.64rem] font-medium uppercase tracking-[0.22em] text-[#d5a578]">{data.materials.eyebrow}</p>
             <span aria-hidden className="mt-5 block h-px w-8 bg-[#8f5a32]" />
-            <h2 className="mt-7 max-w-sm font-body text-[clamp(2.8rem,5vw,5.6rem)] font-normal leading-[0.96] tracking-[-0.06em] text-[#f5f1e8]">
+            <h2 className="mt-7 max-w-sm font-body text-[clamp(2.6rem,4.4vw,5rem)] font-normal leading-[1] tracking-[-0.04em] [word-spacing:0.08em] text-[#f5f1e8]">
               {data.materials.title}
             </h2>
             <p className="mt-7 max-w-sm text-[1rem] leading-[1.7] text-white/65">
@@ -54,7 +54,7 @@ export function MaterialFilm({ data }: { data: import("@/shared/types/homepage")
             <div className="max-w-xl">
               <p className="text-[0.64rem] font-medium uppercase tracking-[0.22em] text-[#d5a578]">{data.solutions.eyebrow}</p>
               <span aria-hidden className="mt-5 block h-px w-8 bg-[#a96b3d]" />
-              <h2 className="mt-7 font-body text-[clamp(3rem,5vw,5.7rem)] font-normal leading-[0.94] tracking-[-0.065em]">
+              <h2 className="mt-7 font-body text-[clamp(2.6rem,4.8vw,5.4rem)] font-normal leading-[0.98] tracking-[-0.04em] [word-spacing:0.08em]">
                 {data.solutions.title}
               </h2>
               <p className="mt-7 max-w-md text-[1rem] leading-[1.7] text-white/65">

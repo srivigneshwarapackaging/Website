@@ -120,7 +120,7 @@ export function SiteFooter({
           <div className="lg:col-span-2">
             <FooterHeading>Navigate</FooterHeading>
             <ul className="space-y-2.5">
-              {nav.map((link) => (
+              {nav.filter((link) => link.id !== "about").map((link) => (
                 <li key={link.id}>
                   <FooterLink href={navHref(link)}>{link.label}</FooterLink>
                 </li>

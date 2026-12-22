@@ -49,19 +49,19 @@ export function HeroSection({ data }: { data: HeroContent }) {
       className="relative isolate min-h-[min(780px,100svh)] scroll-mt-24 overflow-hidden bg-[#f5f1e8] pt-[104px] pb-16 md:pt-[136px] lg:pt-[152px]"
     >
       <Image src={data.imageUrl || "/materials/hero-kraft-box.png"} alt="Unbranded corrugated box framed by kraft paper" fill priority sizes="100vw" className="pointer-events-none absolute inset-0 -z-10 object-cover object-[66%_center]" />
-      <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 -z-10 w-full bg-[#f5f1e8]/45 md:w-[53%]" />
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 -z-10 w-full bg-[linear-gradient(180deg,rgba(245,241,232,0.9)_0%,rgba(245,241,232,0.82)_62%,rgba(245,241,232,0.35)_100%)] md:w-[68%] md:bg-[linear-gradient(90deg,rgba(245,241,232,0.78)_0%,rgba(245,241,232,0.6)_45%,rgba(245,241,232,0)_100%)]" />
       <div className="mx-auto flex min-h-[calc(min(780px,100svh)-104px)] w-full max-w-[1400px] items-center px-6 md:px-8 lg:min-h-[calc(min(780px,100svh)-152px)] lg:px-16">
         <div className="grid w-full items-center gap-14 lg:grid-cols-12 lg:gap-12">
-          <div className="lg:col-span-6">
+          <div className="lg:col-span-7">
             <motion.p
               {...fade(0.08)}
-              className="mb-6 inline-flex items-center gap-3 text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-copper"
+              className="mb-6 inline-flex items-center gap-3 text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-copper-dark"
             >
               <span aria-hidden className="h-px w-6 bg-copper" />
               {data.eyebrow}
             </motion.p>
 
-            <h1 className="font-body text-[clamp(3rem,6vw,6.6rem)] font-normal leading-[0.91] tracking-[-0.065em] text-[#191817]">
+            <h1 className="font-body text-[clamp(2.6rem,5.6vw,6rem)] font-normal leading-[0.98] tracking-[-0.04em] [word-spacing:0.08em] text-[#191817]">
               <span className="block">{line1}</span>
               {line2 && <span className="block">{line2}</span>}
             </h1>
@@ -81,14 +81,14 @@ export function HeroSection({ data }: { data: HeroContent }) {
                 variant="primary"
                 arrow
                 onClick={() => scrollToSection("contact")}
-                className="min-h-[48px] rounded-none bg-[#a96b3d] px-7 text-white hover:bg-[#8f5a32]"
+                className="min-h-[48px]"
               >
                 {data.ctaPrimary || "Get a quote"}
               </Button>
               <Button
                 variant="outline"
                 onClick={() => scrollToSection("products")}
-                className="min-h-[48px] rounded-none border-0 border-b border-[#191817]/50 px-2 text-[#191817] hover:border-[#a96b3d] hover:text-[#a96b3d]"
+                className="min-h-[48px] rounded-none border-0 border-b border-[#191817]/50 px-2 text-[#191817] hover:border-copper hover:text-copper"
               >
                 {data.ctaSecondary || "Explore products"}
               </Button>

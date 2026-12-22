@@ -24,7 +24,8 @@
   --color-charcoal-muted: #73736F;
 
   /* --- BRAND ACCENT (2% copper/gold accent) --- */
-  --color-copper: #B87333;
+  /* Deep enough for white button text and small labels on white (4.75:1). */
+  --color-copper: #A5632A;
   --color-copper-light: #D4A574;
   --color-copper-dark: #8B5A2B;
   --color-champagne: #D4A574;
@@ -46,7 +47,7 @@
   --color-kraft: #B87333;
   --color-kraft-dark: #8B5A2B;
   --color-kraft-light: #D4A574;
-  --color-accent: #B87333;
+  --color-accent: #A5632A;
   --color-accent-hover: #8B5A2B;
 
   /* --- SEMANTIC COLORS --- */
@@ -163,6 +164,11 @@ body {
   font-weight: 700;
   line-height: var(--leading-section);
   letter-spacing: var(--tracking-tight);
+}
+
+/* Syne defaults to old-style figures, which look undersized in stats and years. */
+.font-hero {
+  font-feature-settings: "lnum" 1;
 }
 
 /* Editorial Serif - Instrument Serif (use sparingly) */
