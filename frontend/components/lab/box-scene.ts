@@ -4,6 +4,7 @@ import {
   BufferGeometry,
   CanvasTexture,
   Color,
+  CylinderGeometry,
   DirectionalLight,
   Float32BufferAttribute,
   Fog,
@@ -19,10 +20,12 @@ import {
   PlaneGeometry,
   RepeatWrapping,
   Scene,
+  SphereGeometry,
   SRGBColorSpace,
   Vector3,
   WebGLRenderer,
 } from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { BOARDS, gridCell, type Board, type Flute as NamedFlute, type Print, type Size } from "@/lib/box-lab";
 
 /**
@@ -222,6 +225,8 @@ function printTexture(print: Print, w: number, h: number, font: string, text: st
     ctx.fillRect(x - s * 1.85, y + s * 1.45, s * 2.45, s * 0.13);
   } else {
     // Full-colour artwork: a solid panel with a two-colour base.
+    // The ends, which carry no words, are mirrored so the bands meet at the corners.
+    if (!text) ctx.setTransform(-1, 0, 0, 1, W, 0);
     ctx.fillStyle = "rgba(20,74,72,0.95)";
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = "#e0a03c";
@@ -355,6 +360,49 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     return mesh;
   };
 
+  /**
+   * A score line. The box is one sheet, so where two panels meet the board
+   * bends round and no cut edge shows. Runs along y, centred on the hinge.
+   */
+  const fold = (length: number, t: number) => {
+    const geometry = new CylinderGeometry(t / 2, t / 2, length, 20);
+    const { uv, normal } = geometry.attributes;
+    const middle = geometry.attributes.position;
+    for (let i = 0; i < uv.count; i++) {
+      if (Math.abs(normal.getY(i)) < 0.5) {
+        uv.setXY(i, (uv.getX(i) * Math.PI * t) / KRAFT_TILE, (uv.getY(i) * length) / KRAFT_TILE);
+      } else {
+        // The layers follow the bend: outer liner at the rim.
+        uv.setXY(i, 0.5, 0.5 + Math.hypot(middle.getX(i), middle.getZ(i)) / t);
+      }
+    }
+    const mesh = new Mesh(geometry, [face, sides, sides]);
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  };
+
+  /** Print on one wall, carried halfway round the corner folds at each end. */
+  const skin = (width: number, height: number, t: number, lift: number, material: MeshStandardMaterial) => {
+    const steps = 5;
+    const geometry = new PlaneGeometry(width, height, steps * 2 + 1, 1);
+    const { position, normal, uv } = geometry.attributes;
+    const r = t / 2;
+    const columns = steps * 2 + 2;
+    for (let i = 0; i < position.count; i++) {
+      const column = i % columns;
+      const side = column <= steps ? -1 : 1;
+      const angle = ((side < 0 ? steps - column : column - steps - 1) / steps) * (Math.PI / 4);
+      const x = side * (width / 2 - r + Math.sin(angle) * (r + lift));
+      position.setX(i, x);
+      position.setZ(i, Math.cos(angle) * (r + lift) - r);
+      normal.setXYZ(i, side * Math.sin(angle), 0, Math.cos(angle));
+      uv.setX(i, MathUtils.clamp(x / width + 0.5, 0, 1));
+    }
+    const mesh = new Mesh(geometry, material);
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+
   const add = (parent: Group, mesh: Mesh, x: number, y: number, z: number, ry = 0, rx = 0) => {
     mesh.position.set(x, y, z);
     mesh.rotation.set(rx, ry, 0);
@@ -376,12 +424,26 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     const inner = w - 2 * t;
 
     add(box, panel(l - 2 * t, inner, t), 0, t / 2, 0, 0, -Math.PI / 2);
-    const frontH = h - t;
-    const sideH = mailer ? h - t : h - 2 * t;
-    add(box, panel(l, frontH, t), 0, frontH / 2, w / 2 - t / 2);
-    add(box, panel(l, frontH, t), 0, frontH / 2, -(w / 2 - t / 2), Math.PI);
-    add(box, panel(inner, sideH, t), l / 2 - t / 2, sideH / 2, 0, Math.PI / 2);
-    add(box, panel(inner, sideH, t), -(l / 2 - t / 2), sideH / 2, 0, -Math.PI / 2);
+    // Hinges run through the middle of the board. The end flaps fold in under
+    // the long ones, so their hinge sits one board lower.
+    const q = Math.PI / 2;
+    const hx = l / 2 - t / 2;
+    const hz = w / 2 - t / 2;
+    const longTop = h - t / 2;
+    const endTop = h - 1.5 * t;
+    for (const side of [1, -1]) {
+      const back = side < 0 ? Math.PI : 0;
+      add(box, panel(l - t, longTop, t), 0, longTop / 2, side * hz, back);
+      add(box, panel(w - t, endTop, t), side * hx, endTop / 2, 0, side * q);
+      add(box, fold(l - t, t), 0, longTop, side * hz).rotation.z = q;
+      add(box, fold(w - t, t), side * hx, endTop, 0, 0, q);
+      for (const end of [1, -1]) {
+        add(box, fold(endTop, t), end * hx, endTop / 2, side * hz);
+        const corner = new Mesh(new SphereGeometry(t / 2, 16, 10), face);
+        corner.castShadow = corner.receiveShadow = true;
+        add(box, corner, end * hx, endTop, side * hz);
+      }
+    }
 
     const flap = (
       parent: Group, at: [number, number, number], width: number, len: number,
@@ -389,27 +451,29 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     ) => {
       const pivot = new Group();
       pivot.position.set(...at);
-      const mesh = panel(width, len + t / 2, t);
-      add(pivot, mesh, 0, len / 2 - t / 4, 0, axis === "z" ? Math.PI / 2 : 0);
+      const mesh = panel(width, len, t);
+      add(pivot, mesh, 0, len / 2, 0, axis === "z" ? Math.PI / 2 : 0);
       parent.add(pivot);
       flaps.push({ pivot, axis, closed, opened, order });
       return pivot;
     };
-    const q = Math.PI / 2;
 
     if (mailer) {
-      const lid = flap(box, [0, h - t / 2, -(w / 2 - t / 2)], l, w - t / 2, "x", q, -0.3, 0);
-      flap(lid, [0, w - 2 * t, 0], l - 2.4 * t, Math.min(h * 0.7, w * 0.4), "x", q, 0.5, 0);
-      wallPivot = box;
-      wallPoint = new Vector3(l * 0.3, h - t, w / 2 - t / 2);
+      // The lid drops in behind the rolled front wall; its tuck flap is the one cut edge.
+      const reach = w - 2 * t;
+      const tuckH = Math.min(h * 0.7, w * 0.4);
+      const lid = flap(box, [0, longTop, -hz], l - t, reach, "x", q, -0.3, 0);
+      const tuck = flap(lid, [0, reach, 0], l - 2.4 * t, tuckH, "x", q, 0.5, 0);
+      add(lid, fold(l - 2.4 * t, t), 0, reach, 0).rotation.z = q;
+      wallPivot = tuck;
+      wallPoint = new Vector3(l * 0.3, tuckH, 0);
     } else {
       const major = w / 2 - t / 2 - Math.max(0.3, t * 0.06);
       const minor = Math.min(w / 2, l / 2 - t) - t / 2;
-      const zHinge = w / 2 - t / 2;
-      const front = flap(box, [0, h - t / 2, zHinge], l, major, "x", -q, 0.62, 0);
-      flap(box, [0, h - t / 2, -zHinge], l, major, "x", q, -0.42, 0);
-      flap(box, [l / 2 - t / 2, h - 1.5 * t, 0], inner - t * 0.2, minor, "z", q, -0.5, 1);
-      flap(box, [-(l / 2 - t / 2), h - 1.5 * t, 0], inner - t * 0.2, minor, "z", -q, 0.5, 1);
+      const front = flap(box, [0, longTop, hz], l - t, major, "x", -q, 0.62, 0);
+      flap(box, [0, longTop, -hz], l - t, major, "x", q, -0.42, 0);
+      flap(box, [hx, endTop, 0], inner - t * 0.2, minor, "z", q, -0.5, 1);
+      flap(box, [-hx, endTop, 0], inner - t * 0.2, minor, "z", -q, 0.5, 1);
       wallPivot = front;
       wallPoint = new Vector3(l * 0.3, major, 0);
 
@@ -429,15 +493,12 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
 
     if (target.print !== "plain") {
       const lift = Math.max(0.1, t * 0.03);
-      const ink = (width: number, i: number) => {
-        const mesh = new Mesh(new PlaneGeometry(width, frontH), inkMaterials[i]);
-        mesh.receiveShadow = true;
-        return mesh;
-      };
-      add(box, ink(l, 0), 0, frontH / 2, w / 2 + lift);
-      add(box, ink(l, 0), 0, frontH / 2, -(w / 2 + lift), Math.PI);
-      add(box, ink(w, 1), l / 2 + lift, frontH / 2, 0, q);
-      add(box, ink(w, 1), -(l / 2 + lift), frontH / 2, 0, -q);
+      for (let side = 0; side < 4; side++) {
+        const wide = side % 2 === 0;
+        const out = (wide ? w : l) / 2;
+        const art = skin(wide ? l : w, endTop, t, lift, inkMaterials[side % 2]);
+        add(box, art, Math.sin(side * q) * out, endTop / 2, Math.cos(side * q) * out, side * q);
+      }
     }
     if (target.product) {
       // Sits on the bottom board, centred, and never pokes through the walls.
@@ -451,11 +512,12 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
     }
 
     if (target.stack > 0 || now.stack > 0) {
-      const geometry = new BoxGeometry(l, h * 0.985, w);
+      const geometry = new RoundedBoxGeometry(l, h * 0.985, w, 3, t / 2);
       const uv = geometry.attributes.uv;
-      for (let i = 0; i < 24; i++) {
-        const wide = Math.floor(i / 4) < 2 ? w : l;
-        const deep = i >= 8 && i < 16 ? w : h;
+      for (let i = 0; i < uv.count; i++) {
+        const side = Math.floor((i / uv.count) * 6);
+        const wide = side < 2 ? w : l;
+        const deep = side === 2 || side === 3 ? w : h;
         uv.setXY(i, (uv.getX(i) * wide) / KRAFT_TILE, (uv.getY(i) * deep) / KRAFT_TILE);
       }
       for (let i = 0; i < Math.max(target.stack, Math.ceil(now.stack)); i++) {
@@ -464,12 +526,26 @@ export function createBoxScene(host: HTMLElement, labels: BoxLabels, initial: Bo
         if (target.print !== "plain") {
           for (let side = 0; side < 4; side++) {
             const wide = side % 2 === 0;
-            const art = new Mesh(new PlaneGeometry(wide ? l : w, h * 0.985), inkMaterials[side % 2]);
-            const out = (wide ? w : l) / 2 + Math.max(0.1, t * 0.03);
+            const art = skin(wide ? l : w, endTop, t, Math.max(0.1, t * 0.03), inkMaterials[side % 2]);
+            const out = (wide ? w : l) / 2;
             art.rotation.y = side * q;
-            art.position.set(Math.sin(side * q) * out, 0, Math.cos(side * q) * out);
-            art.receiveShadow = true;
+            art.position.set(Math.sin(side * q) * out, endTop / 2 - h / 2, Math.cos(side * q) * out);
             mesh.add(art);
+          }
+        }
+        if (!mailer) {
+          const lift = Math.max(0.15, t * 0.04);
+          const tw = Math.min(48, w * 0.24);
+          const drop = Math.min(60, h * 0.3);
+          const top = new Mesh(new PlaneGeometry(l, tw), tapeMaterial);
+          top.rotation.x = -q;
+          top.position.y = h * 0.4925 + lift;
+          mesh.add(top);
+          for (const side of [1, -1]) {
+            const end = new Mesh(new PlaneGeometry(tw, drop), tapeMaterial);
+            end.rotation.y = side * q;
+            end.position.set(side * (l / 2 + lift), h * 0.4925 - drop / 2, 0);
+            mesh.add(end);
           }
         }
         pile.push(mesh);
