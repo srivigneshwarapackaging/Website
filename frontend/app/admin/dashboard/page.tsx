@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { HomepageEditor } from "@/components/admin/HomepageEditor";
-import { Save, Trash2, Search, X, Download, Sparkles, ExternalLink } from "lucide-react";
+import { Save, Download, Sparkles, ExternalLink } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import useSWR from "swr";
@@ -14,10 +15,8 @@ import { AnalyticsChart } from "@/components/admin/AnalyticsChart";
 import { AdminDashboardShell } from "@/components/admin/AdminDashboardShell";
 import { AdminToastHost, showAdminToast } from "@/components/admin/AdminToast";
 import {
-  AdminBadge,
   AdminButton,
   AdminChip,
-  AdminInput,
   AdminLoader,
   AdminPanel,
   AdminStatCard,
@@ -36,6 +35,12 @@ import {
   SiteSettingsEditor,
   SeoEditor,
 } from "@/components/admin/ContentEditors";
+
+// Loaded on demand so Astryx's code and stylesheet only reach admins who open this tab.
+const InquiriesPanel = dynamic(
+  () => import("@/components/admin/inquiries/InquiriesPanel").then((m) => m.InquiriesPanel),
+  { ssr: false, loading: () => <p className="text-sm text-stone-500">Loading inquiries…</p> }
+);
 
 const messagesFetcher = async (url: string) => {
   const res = await fetch(url);
@@ -77,7 +82,11 @@ const TABS = [
 export default function AdminDashboard() {
   const router = useRouter();
   const { data: session, status } = useSession();
-  const { data: messagesData, mutate: mutateMessages } = useSWR(
+  const {
+    data: messagesData,
+    isLoading: messagesLoading,
+    mutate: mutateMessages,
+  } = useSWR(
     status === "authenticated" ? "/api/admin/get-messages" : null,
     messagesFetcher
   );
@@ -90,21 +99,9 @@ export default function AdminDashboard() {
   const [timeRange, setTimeRange] = useState("weekly");
   const [visitorCount, setVisitorCount] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
   const [validationErrors, setValidationErrors] = useState<Record<string, string[]>>({});
   const [siteData, setSiteData] = useState<SiteContentData>(DEFAULT_SITE_CONTENT);
   const contentLoaded = useRef(false);
-
-  const filteredMessages = useMemo(
-    () =>
-      messages.filter(
-        (m: { name?: string; email?: string; message?: string }) =>
-          m.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          m.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          m.message?.toLowerCase().includes(searchQuery.toLowerCase())
-      ),
-    [messages, searchQuery]
-  );
 
   const newMessagesCount = useMemo(
     () => messages.filter((m: { status?: string }) => m.status !== "resolved").length,
@@ -337,100 +334,11 @@ export default function AdminDashboard() {
         )}
 
         {activeTab === "messages" && (
-          <div className="space-y-4">
-            <div className="relative max-w-md">
-              <Search
-                className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-500"
-                size={16}
-              />
-              <AdminInput
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search inquiries…"
-                className="pl-11 pr-10"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-stone-500 hover:text-white"
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-
-            {filteredMessages.length === 0 && (
-              <AdminPanel className="p-10 text-center">
-                <p className="text-sm text-stone-500">No inquiries found.</p>
-              </AdminPanel>
-            )}
-
-            {filteredMessages.map(
-              (m: {
-                _id: string;
-                name: string;
-                email: string;
-                message: string;
-                ply?: string;
-                attachmentName?: string;
-                status?: string;
-                date?: string;
-              }) => (
-                <AdminPanel key={m._id} className="p-6">
-                  <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h4 className="font-display text-lg font-bold">{m.name}</h4>
-                      <p className="mt-1 text-sm text-kraft-light">{m.email}</p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {m.ply && (
-                        <AdminBadge tone="kraft">
-                          {m.ply === "diecut" ? "Die-cut" : `${m.ply}-ply`}
-                        </AdminBadge>
-                      )}
-                      <AdminBadge tone={m.status === "resolved" ? "neutral" : "accent"}>
-                        {m.status === "resolved" ? "Resolved" : "New"}
-                      </AdminBadge>
-                      <span className="text-xs text-stone-500">
-                        {m.date ? new Date(m.date).toLocaleDateString() : ""}
-                      </span>
-                    </div>
-                  </div>
-                  <p className="mb-5 text-sm leading-relaxed text-stone-400">{m.message}</p>
-                  {m.attachmentName && (
-                    <p className="mb-4 text-[10px] font-bold uppercase tracking-wider text-stone-500">
-                      Attachment: {m.attachmentName}
-                    </p>
-                  )}
-                  <div className="flex gap-2">
-                    <AdminButton
-                      variant="ghost"
-                      onClick={async () => {
-                        const s = m.status === "resolved" ? "new" : "resolved";
-                        await fetch(`/api/admin/update-inquiry-status?id=${m._id}&status=${s}`, {
-                          method: "PATCH",
-                        });
-                        mutateMessages();
-                      }}
-                    >
-                      {m.status === "resolved" ? "Re-open" : "Resolve"}
-                    </AdminButton>
-                    <AdminButton
-                      variant="danger"
-                      onClick={async () => {
-                        if (!confirm("Delete this inquiry?")) return;
-                        await fetch(`/api/admin/delete-message?id=${m._id}`, { method: "DELETE" });
-                        mutateMessages();
-                      }}
-                    >
-                      <Trash2 size={14} />
-                    </AdminButton>
-                  </div>
-                </AdminPanel>
-              )
-            )}
-          </div>
+          <InquiriesPanel
+            inquiries={messages}
+            isLoading={messagesLoading}
+            onChanged={mutateMessages}
+          />
         )}
       </AdminDashboardShell>
     </>
