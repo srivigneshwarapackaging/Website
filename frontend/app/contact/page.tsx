@@ -8,8 +8,8 @@ import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { whatsappUrl } from "@/lib/whatsapp";
 
 export const metadata = pageMetadata(
-  "Contact us",
-  "Contact Sri Vigneshwara Packaging in Bengaluru for corrugated boxes, trays and custom packaging. Send your requirements or call our team for a quote.",
+  "Contact Our Box Factory in Bangalore",
+  "Call, WhatsApp or visit Sri Vigneshwara Packaging in Kadaranahalli, Bengaluru North, or send your box requirement for a quote.",
   "/contact"
 );
 

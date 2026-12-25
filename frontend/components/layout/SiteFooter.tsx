@@ -1,3 +1,4 @@
+import { productPath } from "@/lib/public-pages";
 import Link from "next/link";
 import type {
   CompanyContent,
@@ -137,14 +138,14 @@ export function SiteFooter({
             <ul className="space-y-2.5">
               {productItems.map((item) => (
                 <li key={item.slug}>
-                  <FooterLink href="/products">{item.name}</FooterLink>
+                  <FooterLink href={productPath(item.slug)}>{item.name}</FooterLink>
                 </li>
               ))}
               <li>
                 <FooterLink href="/lab#configure">Build your box</FooterLink>
               </li>
               <li>
-                <FooterLink href="/guides/3-ply-vs-5-ply-vs-7-ply">3-ply vs 5-ply vs 7-ply guide</FooterLink>
+                <FooterLink href="/guides">Box buying guides</FooterLink>
               </li>
             </ul>
 

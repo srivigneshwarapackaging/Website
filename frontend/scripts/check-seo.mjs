@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 
 const base = process.env.SEO_CHECK_URL || "http://localhost:3000";
 const canonicalOrigin = "https://srivigneshwarapackaging.com";
-const routes = ["/", "/about", "/products", "/lab", "/contact", "/guides/3-ply-vs-5-ply-vs-7-ply", "/privacy", "/terms"];
+// Every public page is in the sitemap, so the sitemap is the list to check.
+const listed = await (await fetch(new URL("/sitemap.xml", base))).text();
+const routes = [...listed.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => new URL(url).pathname);
+assert(routes.length >= 17, `sitemap lists only ${routes.length} pages`);
 const pages = new Map();
 const attribute = (tag, name) => tag.match(new RegExp(`\\b${name}="([^"]*)"`, "i"))?.[1];
 const tags = (html, name) => [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, "gi"))].map(m => m[0]);
@@ -64,7 +67,7 @@ assert(business, "Missing LocalBusiness schema");
 assert(website, "Missing WebSite schema");
 assert.equal(business.url, canonicalOrigin);
 assert.equal(website.url, canonicalOrigin);
-for (const route of ["/about", "/products", "/lab", "/contact", "/guides/3-ply-vs-5-ply-vs-7-ply"]) {
+for (const route of routes.filter((path) => !["/", "/privacy", "/terms"].includes(path))) {
   const routeSchemas = [
     ...pages.get(route).matchAll(
       /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g
@@ -75,4 +78,10 @@ for (const route of ["/about", "/products", "/lab", "/contact", "/guides/3-ply-v
     `${route}: missing breadcrumb schema`
   );
 }
-console.log("PASS internal links, anchors, sitemap, robots, private-page noindex, OG image and structured data");
+const titles = new Map();
+for (const [route, html] of pages) {
+  const title = html.match(/<title>([^<]+)<\/title>/)[1];
+  assert(!titles.has(title), `${route} and ${titles.get(title)} share a title`);
+  titles.set(title, route);
+}
+console.log("PASS unique titles, internal links, anchors, sitemap, robots, private-page noindex, OG image and structured data");
