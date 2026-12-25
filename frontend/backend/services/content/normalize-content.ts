@@ -233,6 +233,27 @@ function normalizeSiteSettings(raw: Record<string, unknown> | undefined) {
   };
 }
 
+/**
+ * Content saved before the search wording was reviewed still holds the original
+ * starter title and description. Those two exact strings follow the current
+ * defaults; anything an editor has written is kept.
+ */
+const STARTER_SEO = {
+  title: "Sri Vigneshwara Packaging | Premium Corrugated Boxes",
+  description:
+    "Industrial corrugated packaging — custom ply boxes, export cartons, and sustainable solutions from Bengaluru.",
+};
+function normalizeSeo(raw: Partial<SiteContentData["seo"]> | undefined): SiteContentData["seo"] {
+  const base = DEFAULT_SITE_CONTENT.seo;
+  return {
+    ...base,
+    ...raw,
+    title: !raw?.title || raw.title === STARTER_SEO.title ? base.title : raw.title,
+    description:
+      !raw?.description || raw.description === STARTER_SEO.description ? base.description : raw.description,
+  };
+}
+
 export function normalizeSiteContent(raw: Record<string, unknown> | null): SiteContentData {
   if (!raw || Object.keys(raw).length === 0) {
     return DEFAULT_SITE_CONTENT;
@@ -243,10 +264,7 @@ export function normalizeSiteContent(raw: Record<string, unknown> | null): SiteC
 
   return {
     homepage: normalizeHomepage(raw.homepage),
-    seo: {
-      ...DEFAULT_SITE_CONTENT.seo,
-      ...((raw.seo as object) || {}),
-    },
+    seo: normalizeSeo(raw.seo as Partial<SiteContentData["seo"]> | undefined),
     siteSettings: normalizeSiteSettings(raw.siteSettings as Record<string, unknown>),
     hero: {
       ...heroBase,

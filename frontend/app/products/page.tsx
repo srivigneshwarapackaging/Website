@@ -4,8 +4,8 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata(
-  "Corrugated Boxes, Trays & Custom Packaging",
-  "Explore custom corrugated boxes, trays, 3-ply ice cream cartons and 5-ply heavy-duty packaging manufactured in Bengaluru.",
+  "Corrugated Boxes and Trays Made in Bangalore",
+  "3-ply and 5-ply corrugated boxes, custom printed cartons, die-cut trays and ice cream cartons, made to size in Bengaluru. Compare and request a quote.",
   "/products"
 );
 

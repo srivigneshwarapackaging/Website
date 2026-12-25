@@ -94,3 +94,11 @@ From `frontend`: `npm run lint`, `npx tsc --noEmit`, `npm run build`, and `npm r
 - All six public pages passed the rendered metadata, canonical, indexing, H1, heading-order, alt text, internal-link, sitemap, robots, OG image and structured-data audit.
 - The product page had no horizontal overflow at 320px, 375px or 1440px, loaded with one H1, and produced no browser console errors.
 - Production build, TypeScript and lint passed. HTTPS/www redirects returned permanent 308 responses and the canonical page returned HSTS, nosniff and strict-origin referrer headers.
+
+## Product pages and guides — 25 December 2026
+
+- Search Console, 22 Sept to 22 Dec 2026: about 700 impressions and 38 clicks. All six main pages were indexed, so the gap was content, not crawling.
+- Monthly searches in India (OpenSEO): 3 ply corrugated box 1,600; 5 ply corrugated box 1,300; printed corrugated boxes 1,000; corrugated box manufacturers in bangalore 480; types of flutes in corrugated boxes 260; corrugated box price 320.
+- Added five product pages, three guides and a guides index, all listed in `frontend/lib/public-pages.ts`. The sitemap, footer, catalogue links and `npm run check:seo` read from that list or the sitemap.
+- Google shows a map of local manufacturers above the results for the Bangalore search, so the Google Business Profile matters as much as the site.
+- The starter home title and description saved in the CMS now follow the code defaults. Anything an editor has written is kept.

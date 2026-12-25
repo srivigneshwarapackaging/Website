@@ -7,6 +7,7 @@ import { Eyebrow } from "@/components/design-system/Eyebrow";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SmoothScroll } from "@/components/providers/SmoothScroll";
 import { ProductCatalogue } from "./ProductCatalogue";
+import { GUIDES, PRODUCT_PAGES, productPath } from "@/lib/public-pages";
 import { plyLabel } from "./shared";
 
 /**
@@ -52,7 +53,12 @@ function SpecComparisonTable({
                   scope="row"
                   className="py-4 pr-6 text-left text-[0.95rem] font-semibold text-text-primary"
                 >
-                  {product.name}
+                  <Link
+                    href={productPath(product.slug)}
+                    className="transition-colors hover:text-copper focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper"
+                  >
+                    {product.name}
+                  </Link>
                 </th>
                 <td className="py-4 pr-6 text-[0.8rem] font-semibold uppercase tracking-[0.12em] text-copper">
                   {plyLabel(product.ply)}
@@ -71,6 +77,27 @@ function SpecComparisonTable({
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+function LinkList({ title, links }: { title: string; links: readonly { path: string; label: string }[] }) {
+  return (
+    <div>
+      <h2 className="font-hero text-[1.5rem] font-bold leading-tight tracking-[-0.02em] text-text-primary">{title}</h2>
+      <ul className="mt-5 border-t border-charcoal/12">
+        {links.map((link) => (
+          <li key={link.path} className="border-b border-charcoal/12">
+            <Link
+              href={link.path}
+              className="flex min-h-[52px] items-center justify-between gap-4 font-semibold text-text-primary transition-colors hover:text-copper focus-visible:outline-2 focus-visible:outline-copper"
+            >
+              {link.label}
+              <span aria-hidden>→</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -114,8 +141,8 @@ export function ProductCataloguePage({ content }: { content: SiteContentData }) 
               {content.products.title}
             </h1>
             <p className="mt-6 max-w-2xl text-lg leading-relaxed text-text-secondary">
-              The main box and tray formats we manufacture, with the construction,
-              use case and supporting examples for each.
+              The main box and tray formats we manufacture in Bengaluru, with the
+              construction, use case and supporting examples for each.
             </p>
             <p className="mt-4 max-w-2xl text-base text-text-secondary">
               Not sure which construction you need? Read our{" "}
@@ -134,6 +161,13 @@ export function ProductCataloguePage({ content }: { content: SiteContentData }) 
           <Container>
             <ProductCatalogue data={content.products} variant="full" />
             <SpecComparisonTable items={content.products.items} />
+            <div className="mt-20 grid gap-12 lg:grid-cols-2 lg:gap-16">
+              <LinkList
+                title="Browse by box type"
+                links={PRODUCT_PAGES.map((page) => ({ path: `/products/${page.slug}`, label: page.name }))}
+              />
+              <LinkList title="Guides for choosing a box" links={GUIDES} />
+            </div>
           </Container>
         </section>
 
