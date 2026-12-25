@@ -8,6 +8,7 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { MobileQuoteBar } from "@/components/layout/MobileQuoteBar";
 import { HeroSection } from "@/components/sections/Hero";
+import { BeliefStatement } from "@/components/sections/BeliefStatement";
 import { MaterialFilm } from "@/components/sections/MaterialFilm";
 import { TrustBar } from "@/components/sections/TrustBar";
 import { AboutSection } from "@/components/sections/About";
@@ -29,28 +30,9 @@ const ContactSection = dynamic(
 );
 
 /**
- * The scroll story — "how a box gets made". Client-only: every scene is
- * scroll-driven, so there is nothing meaningful to server-render, and keeping
- * it out of the initial HTML keeps first paint light.
- */
-
-/**
- * Home page order.
- *
- * The story runs first: hero, capability metrics, then the four scroll scenes
- * that show how a box gets made — raw material, corrugation, the fold, print
- * and ship. The CMS process steps are the captions for those scenes, so the
- * narrative and the manufacturing process are one thing, edited in one place,
- * rather than a story section and a process section saying the same words.
- *
- * From About downward the page returns to normal scroll. That is the buyer
- * path — products, the Lab, the quote form — and it stays fast to reach and
- * fast to read. The cinema is front-loaded; the specifications are not behind
- * it, because a procurement buyer who already knows what they want can scroll
- * straight past.
- *
- * The interactive box tools live on /lab; the contact section is the only
- * closing ask.
+ * Home page order: who we are and why, then the products, then the Lab and the
+ * enquiry. ProcessLine (how an order is made) is built but not shown; it was
+ * designed to sit between the products and the Lab.
  */
 export function HomeExperience({ content }: { content: SiteContentData }) {
   const postalCode = content.contact.address.match(/\b\d{6}\b/)?.[0];
@@ -116,13 +98,7 @@ export function HomeExperience({ content }: { content: SiteContentData }) {
         <HeroSection data={content.hero} />
 
         {/* 03 — Brand statement */}
-        <section className="bg-[#f5f1e8] py-20 md:py-28 lg:py-36">
-          <div className="mx-auto grid w-full max-w-[1400px] gap-10 px-6 md:px-8 lg:grid-cols-12 lg:px-16">
-            <p className="text-[0.64rem] font-medium uppercase tracking-[0.22em] text-[#8f5a32] lg:col-span-2">{content.homepage.belief.eyebrow}</p>
-            <h2 className="max-w-4xl font-body text-[clamp(2.6rem,5.6vw,6rem)] font-normal leading-[0.98] tracking-[-0.04em] [word-spacing:0.08em] text-[#191817] lg:col-span-7">{content.homepage.belief.title}</h2>
-            <p className="self-end text-[1rem] leading-[1.75] text-[#5e5954] lg:col-span-3">{content.homepage.belief.description}</p>
-          </div>
-        </section>
+        <BeliefStatement data={content.homepage.belief} />
 
         {/* 04 — Material story */}
         <MaterialFilm data={content.homepage} />
