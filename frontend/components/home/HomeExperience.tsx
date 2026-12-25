@@ -14,7 +14,6 @@ import { TrustBar } from "@/components/sections/TrustBar";
 import { AboutSection } from "@/components/sections/About";
 import { WhyChooseUs } from "@/components/sections/WhyChooseUs";
 import { ProductRange } from "@/components/sections/ProductRange";
-import { ProcessLine } from "@/components/sections/ProcessLine";
 import { LabEntry } from "@/components/sections/LabEntry";
 import { Applications } from "@/components/sections/Applications";
 import { SustainabilitySection } from "@/components/sections/Sustainability";
@@ -31,10 +30,9 @@ const ContactSection = dynamic(
 );
 
 /**
- * Home page order: who we are and why, then the products, then how an order is
- * made, then the Lab and the enquiry. The process line is the one section that
- * holds the page still, and it sits after the products so nobody looking for
- * them has to scroll through it.
+ * Home page order: who we are and why, then the products, then the Lab and the
+ * enquiry. ProcessLine (how an order is made) is built but not shown; it was
+ * designed to sit between the products and the Lab.
  */
 export function HomeExperience({ content }: { content: SiteContentData }) {
   const postalCode = content.contact.address.match(/\b\d{6}\b/)?.[0];
@@ -121,27 +119,24 @@ export function HomeExperience({ content }: { content: SiteContentData }) {
           <ProductRange data={content.products} />
         </Section>
 
-        {/* 09 — How an order is made */}
-        <ProcessLine data={content.process} />
-
-        {/* 10 — The Lab (tools live on /lab) */}
+        {/* 09 — The Lab (tools live on /lab) */}
         <LabEntry data={content.homepage.lab} />
 
-        {/* 11 — Applications / industries */}
+        {/* 10 — Applications / industries */}
         <Applications trustBar={content.trustBar} data={content.homepage.applications} />
 
-        {/* 12 — Sustainability */}
+        {/* 11 — Sustainability */}
         <Section id="sustainability" className="border-t border-charcoal/10">
           <SustainabilitySection data={content.sustainability} principles={content.homepage.principles} />
         </Section>
 
-        {/* 13 — One closing invitation and enquiry surface */}
+        {/* 12 — One closing invitation and enquiry surface */}
         <Section id="contact" className="scroll-mt-20 border-t border-charcoal/10 bg-[#f5f1e8]">
           <ContactSection data={content.contact} />
         </Section>
       </main>
 
-      {/* 14 — Footer */}
+      {/* 13 — Footer */}
       <SiteFooter
         company={content.company}
         contact={content.contact}

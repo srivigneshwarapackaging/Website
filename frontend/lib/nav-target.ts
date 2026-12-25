@@ -11,7 +11,7 @@ const LEGACY_IDS: Record<string, string> = {
   capabilities: "/lab",
   calculator: "/lab#configure",
   contact: "/contact",
-  process: "/#process",
+  process: "/#material",
   solutions: "/products",
 };
 

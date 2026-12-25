@@ -34,6 +34,10 @@ const watchHeld = (callback: () => void) => {
  * How an order is made. The section holds still while the steps slide along a
  * dotted line and the box above goes through each one. Where motion is reduced
  * or the screen is too short to hold it, the steps are an ordinary list.
+ *
+ * Not on any page at the moment, kept for later. To bring it back, render
+ * <ProcessLine data={content.process} /> in HomeExperience after the products
+ * and point `process` in lib/nav-target.ts at "/#process".
  */
 export function ProcessLine({ data }: { data: ProcessContent }) {
   const section = useRef<HTMLElement>(null);
