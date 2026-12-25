@@ -5,6 +5,7 @@ import { SiteImage } from "@/components/design-system/SiteImage";
 import { usePathname } from "next/navigation";
 import type { ProductItem } from "@/shared/types/content-types";
 import { CorrugatedBox } from "@/components/visual/CorrugatedBox";
+import { productPath } from "@/lib/public-pages";
 import { scrollToSection } from "@/lib/scroll-to";
 
 /**
@@ -102,7 +103,12 @@ export function ProductPickerCard({
       )}
 
       <h3 className="mt-5 font-hero text-xl font-bold leading-[1.15] tracking-[-0.02em] text-text-primary">
-        {product.name}
+        <Link
+          href={productPath(product.slug)}
+          className="transition-colors hover:text-copper focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper"
+        >
+          {product.name}
+        </Link>
       </h3>
 
       {/* The deciding line */}

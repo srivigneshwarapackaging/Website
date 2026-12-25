@@ -157,9 +157,9 @@ export interface SiteContentData {
 export const DEFAULT_SITE_CONTENT: SiteContentData = {
   homepage: DEFAULT_HOMEPAGE,
   seo: {
-    title: "Corrugated Boxes in Bengaluru | Sri Vigneshwara Packaging",
+    title: "Corrugated Box Manufacturer in Bangalore | Sri Vigneshwara Packaging",
     description:
-      "Sri Vigneshwara Packaging manufactures 3, 5 and 7-ply corrugated boxes, printed cartons and custom die-cut packaging in Bengaluru. Request a quote.",
+      "Sri Vigneshwara Packaging manufactures 3, 5 and 7-ply corrugated boxes, printed cartons and die-cut trays in Bengaluru (Bangalore). Request a quote.",
     ogImage: "",
   },
   siteSettings: {

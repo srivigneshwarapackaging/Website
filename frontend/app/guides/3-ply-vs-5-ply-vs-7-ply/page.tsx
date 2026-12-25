@@ -62,6 +62,7 @@ export default async function PlyGuidePage() {
       <JsonLd
         data={breadcrumbJsonLd([
           { name: "Home", path: "/" },
+          { name: "Guides", path: "/guides" },
           { name: "3-ply vs 5-ply vs 7-ply boxes", path: PATH },
         ])}
       />
@@ -153,7 +154,7 @@ export default async function PlyGuidePage() {
           <h2>3-ply (single wall) boxes</h2>
           <p>
             The most widely used corrugated box. A single fluted layer between two liners gives a light, economical
-            board that is easy to print and fold.
+            board that is easy to print and fold. See our <Link href="/products/3-ply-corrugated-boxes">3-ply boxes</Link>.
           </p>
           <p>
             <strong>Good for:</strong> e-commerce shipments, apparel and footwear, light consumer goods, retail and
@@ -171,7 +172,7 @@ export default async function PlyGuidePage() {
           <p>
             Two fluted layers, usually of different heights such as B and C, give much better stacking and puncture
             resistance than single wall. This is the usual choice when a box will be stacked several high or carries
-            dense, heavy goods.
+            dense, heavy goods. See our <Link href="/products/5-ply-heavy-duty-box">5-ply heavy-duty boxes</Link>.
           </p>
           <p>
             <strong>Good for:</strong> home appliances, kitchenware, automotive and machine parts, bulk FMCG master
@@ -227,7 +228,8 @@ export default async function PlyGuidePage() {
           </div>
           <p>
             Multi-wall boards combine flutes. A BC double wall, for example, pairs the puncture resistance of B-flute
-            with the cushioning of C-flute.
+            with the cushioning of C-flute. See our <Link href="/guides/corrugated-flute-types">guide to flute types</Link>{" "}
+            for a full comparison.
           </p>
         </section>
 
@@ -248,7 +250,8 @@ export default async function PlyGuidePage() {
             </li>
             <li>
               <strong>Bursting strength</strong> — how much pressure the finished board withstands before it bursts.
-              Useful for puncture and rough handling.
+              Useful for puncture and rough handling. Here is{" "}
+              <Link href="/guides/gsm-bf-bursting-strength">how it is calculated from GSM and BF</Link>.
             </li>
             <li>
               <strong>Edge crush test (ECT)</strong> and <strong>box compression test (BCT)</strong> — how much
