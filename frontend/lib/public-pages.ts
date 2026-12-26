@@ -92,7 +92,7 @@ export const PRODUCT_PAGES: ProductPage[] = [
       { q: "Can you make 5,000 or 10,000 boxes in one order?", a: "Yes. Send the size, board and date, and we will confirm the schedule with your quote." },
       { q: "How long does a bulk order take?", a: "Our usual production time is 5 to 7 business days. Very large runs, new printing plates or new cutting dies can change that, so the quote gives the date for your order." },
       { q: "Do you hold ISO 9001:2015 and FSC certificates?", a: "Yes. If your purchase team needs copies, ask for them with your quote." },
-      { q: "Where are the boxes made?", a: "At our factory in Kadaranahalli, Dasanapura Hobli, Bengaluru North 562162. Our earlier address was in Peenya, and some old listings may still show it." },
+      { q: "Where are the boxes made?", a: "At our factory in Kadaranahalli, Dasanapura Hobli, Bengaluru North 562162." },
     ],
     photos: [
       { src: "/products/custom-boxes-08.webp", alt: "Stack of printed corrugated cartons in several sizes" },
