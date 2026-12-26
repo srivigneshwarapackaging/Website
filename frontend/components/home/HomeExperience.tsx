@@ -18,7 +18,7 @@ import { LabEntry } from "@/components/sections/LabEntry";
 import { Applications } from "@/components/sections/Applications";
 import { SustainabilitySection } from "@/components/sections/Sustainability";
 import type { SiteContentData } from "@/shared/types/content-types";
-import { SITE_URL, geoJsonLd, openingHoursJsonLd } from "@/lib/seo";
+import { SITE_SHORT_NAME, SITE_URL, businessJsonLd } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 
 const SmoothScroll = dynamic(
@@ -35,50 +35,19 @@ const ContactSection = dynamic(
  * designed to sit between the products and the Lab.
  */
 export function HomeExperience({ content }: { content: SiteContentData }) {
-  const postalCode = content.contact.address.match(/\b\d{6}\b/)?.[0];
-  const sameAs = (content.siteSettings.socialLinks || [])
-    .map((link) => link.url?.trim())
-    .filter((url): url is string => Boolean(url && /^https:\/\//i.test(url)));
-  const geo = geoJsonLd(content.contact.coordinates);
-  const hasMap = /^https:\/\//i.test(content.contact.mapUrl?.trim() ?? "") ? content.contact.mapUrl!.trim() : undefined;
-  const openingHoursSpecification = openingHoursJsonLd(content.contact.officeHours || []);
-  const localBusiness = {
-    "@context": "https://schema.org",
-    "@type": "LocalBusiness",
-    "@id": `${SITE_URL}/#business`,
-    url: SITE_URL,
-    image: `${SITE_URL}/opengraph-image`,
-    logo: `${SITE_URL}/brand/svp-badge.png`,
-    name: content.company.name,
-    description: content.hero.subtitle,
-    email: content.contact.email,
-    telephone: content.contact.phone,
-    address: {
-      "@type": "PostalAddress",
-      streetAddress: content.contact.address,
-      addressLocality: "Bengaluru",
-      addressRegion: "Karnataka",
-      addressCountry: "IN",
-      ...(postalCode ? { postalCode } : {}),
-    },
-    areaServed: "Bengaluru, Karnataka, India",
-    ...(geo ? { geo } : {}),
-    ...(hasMap ? { hasMap } : {}),
-    ...(openingHoursSpecification.length ? { openingHoursSpecification } : {}),
-    ...(sameAs.length ? { sameAs } : {}),
-  };
   const webSite = {
     "@context": "https://schema.org",
     "@type": "WebSite",
     "@id": `${SITE_URL}/#website`,
     url: SITE_URL,
     name: content.company.name,
+    alternateName: SITE_SHORT_NAME,
     publisher: { "@id": `${SITE_URL}/#business` },
   };
 
   return (
     <>
-      <JsonLd data={localBusiness} />
+      <JsonLd data={businessJsonLd(content)} />
       <JsonLd data={webSite} />
       <ScrollSpy />
       <PackagingIntro name={content.company.name} tagline={content.company.tagline} />

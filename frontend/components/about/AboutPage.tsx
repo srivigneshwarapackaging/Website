@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import type { SiteContentData } from "@/shared/types/content-types";
 import { Container } from "@/components/design-system/Container";
@@ -16,6 +17,9 @@ import { ScrollReveal } from "@/components/motion/ScrollReveal";
 import { SplitHeadline } from "@/components/motion/SplitHeadline";
 import { Magnetic } from "@/components/motion/MagneticButton";
 import { AboutSection } from "@/components/sections/About";
+import { productPath } from "@/lib/public-pages";
+import { SITE_SHORT_NAME } from "@/lib/seo";
+import { mapsUrl } from "@/lib/whatsapp";
 
 function Certifications({ company }: { company: SiteContentData["company"] }) {
   if (!company.certifications?.length) return null;
@@ -36,6 +40,63 @@ function Certifications({ company }: { company: SiteContentData["company"] }) {
         ))}
       </div>
     </ScrollReveal>
+  );
+}
+
+const LINK =
+  "font-medium text-copper-dark underline decoration-copper/50 underline-offset-4 transition-colors hover:text-charcoal";
+
+/** Plain company facts, so buyers and search engines can tell us from firms with similar names. */
+function CompanyFacts({ content }: { content: SiteContentData }) {
+  const { about, company, contact } = content;
+  const output = about.stats.find((stat) => /box/i.test(stat.label));
+  const gstin = company.gstin?.trim();
+  const facts: [string, ReactNode][] = [
+    ["Name", `${company.name}, also known as ${SITE_SHORT_NAME}`],
+    [
+      "What we make",
+      <>
+        3, 5 and 7-ply corrugated boxes, printed cartons and die-cut trays. See the{" "}
+        <Link href="/products" className={LINK}>product range</Link> or{" "}
+        <Link href={productPath("bulk-corrugated-boxes")} className={LINK}>bulk orders</Link>.
+      </>,
+    ],
+    ...(output ? [[output.label, output.value] as [string, ReactNode]] : []),
+    [
+      "Factory",
+      <>
+        {contact.address}{" "}
+        <a href={mapsUrl(contact)} target="_blank" rel="noopener noreferrer" className={LINK}>
+          Get directions
+        </a>
+      </>,
+    ],
+    ["Earlier address", "Peenya, Bengaluru. We no longer work from there."],
+    ["Phone", <a key="phone" href={`tel:${contact.phone.replace(/\s/g, "")}`} className={LINK}>{contact.phone}</a>],
+    ["Email", <a key="email" href={`mailto:${contact.email}`} className={`${LINK} break-words`}>{contact.email}</a>],
+    ...(gstin ? [["GSTIN", gstin] as [string, ReactNode]] : []),
+  ];
+
+  return (
+    <section aria-labelledby="company-facts" className="mt-20 grid gap-8 border-t border-charcoal/10 pt-12 lg:grid-cols-12 lg:gap-16">
+      <div className="lg:col-span-4">
+        <h2 id="company-facts" className="font-hero text-[clamp(1.5rem,2.4vw,2.1rem)] font-bold leading-[1.15] tracking-[-0.025em] text-text-primary">
+          {`About ${SITE_SHORT_NAME}`}
+        </h2>
+        <p className="mt-4 leading-relaxed text-text-secondary">
+          Other packaging firms have names close to ours, and old listings may still show our Peenya
+          address. Use the details here to be sure you have reached us.
+        </p>
+      </div>
+      <dl className="border-t border-charcoal/12 lg:col-span-8">
+        {facts.map(([term, value]) => (
+          <div key={term} className="grid gap-1 border-b border-charcoal/12 py-4 sm:grid-cols-[10rem_1fr] sm:gap-6">
+            <dt className="text-text-secondary">{term}</dt>
+            <dd className="min-w-0 text-text-primary">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -92,6 +153,7 @@ export function AboutPage({ content }: { content: SiteContentData }) {
         <section className="pb-16 md:pb-24">
           <Container>
             <AboutSection data={about} showHeading={false} />
+            <CompanyFacts content={content} />
             <Certifications company={company} />
           </Container>
         </section>

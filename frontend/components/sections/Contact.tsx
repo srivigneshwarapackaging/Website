@@ -10,7 +10,7 @@ import { ScrollReveal } from "@/components/motion/ScrollReveal";
 import { NameBox } from "@/components/contact/NameBox";
 import { EMPTY_ENQUIRY, GOODS, quantityLabel, type Enquiry } from "@/components/contact/enquiry";
 import { openingHoursJsonLd } from "@/lib/seo";
-import { whatsappUrl } from "@/lib/whatsapp";
+import { mapsUrl, whatsappUrl } from "@/lib/whatsapp";
 import { useBoxSpecStore } from "@/store/useBoxSpecStore";
 
 const FormSpace = () => (
@@ -159,7 +159,7 @@ export function ContactSection({ data, showIntro = true }: { data: ContactConten
           icon={MapPin}
           label="Visit"
           value={data.mapLabel}
-          href={data.mapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(data.address)}`}
+          href={mapsUrl(data)}
           external
         />
       </div>
