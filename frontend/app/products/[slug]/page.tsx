@@ -32,8 +32,11 @@ export default async function ProductRoute({ params }: Props) {
   const content = await getSiteContent();
   const { contact } = content;
   const [lead, ...others] = page.photos;
-  // "Mon – Fri" is a contact detail; turnaround and lead time belong here.
-  const timing = contact.officeHours.filter((row) => /quote|lead|production/i.test(row.label));
+  // "Mon – Fri" is a contact detail; output, turnaround and lead time belong here.
+  const timing = [
+    ...(page.showOutput ? content.about.stats.filter((stat) => /box/i.test(stat.label)) : []),
+    ...contact.officeHours.filter((row) => /quote|lead|production/i.test(row.label)),
+  ];
 
   return (
     <>

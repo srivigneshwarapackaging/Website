@@ -20,7 +20,7 @@ export async function GuidePage({
   children: ReactNode;
 }) {
   const content = await getSiteContent();
-  const organization = { "@type": "Organization", name: SITE_NAME, url: SITE_URL };
+  const organization = { "@type": "Organization", "@id": `${SITE_URL}/#business`, name: SITE_NAME, url: SITE_URL };
   return (
     <>
       <JsonLd

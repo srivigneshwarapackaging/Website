@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import type { SiteContentData } from "@/shared/types/content-types";
 
 // Public SEO URLs must never inherit localhost or an OAuth callback host.
 export const SITE_URL = "https://srivigneshwarapackaging.com";
 export const SITE_NAME = "Sri Vigneshwara Packaging";
+/** What customers call the company. Similar names exist, so pages state both. */
+export const SITE_SHORT_NAME = "SVP";
 
 export function breadcrumbJsonLd(items: Array<{ name: string; path: string }>) {
   return {
@@ -65,6 +68,46 @@ export function geoJsonLd(coordinates: string | undefined) {
   const [lat, lng] = parts.map(([, num, dir]) => (dir && /[SW]/i.test(dir) ? -1 : 1) * Number(num));
   if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
   return { "@type": "GeoCoordinates", latitude: lat, longitude: lng };
+}
+
+/** The one description of the business, shared by every page that states it. */
+export function businessJsonLd(content: SiteContentData) {
+  const { company, contact, siteSettings } = content;
+  const postalCode = contact.address.match(/\b\d{6}\b/)?.[0];
+  const sameAs = (siteSettings.socialLinks || [])
+    .map((link) => link.url?.trim())
+    .filter((url): url is string => Boolean(url && /^https:\/\//i.test(url)));
+  const geo = geoJsonLd(contact.coordinates);
+  const mapUrl = contact.mapUrl?.trim() ?? "";
+  const gstin = company.gstin?.trim();
+  const openingHoursSpecification = openingHoursJsonLd(contact.officeHours || []);
+  return {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    "@id": `${SITE_URL}/#business`,
+    url: SITE_URL,
+    image: `${SITE_URL}/opengraph-image`,
+    logo: `${SITE_URL}/brand/svp-badge.png`,
+    name: company.name,
+    alternateName: SITE_SHORT_NAME,
+    description: `${company.name} (${SITE_SHORT_NAME}) manufactures 3, 5 and 7-ply corrugated boxes, printed cartons and die-cut trays in Bengaluru (Bangalore) for bulk and repeat business orders.`,
+    email: contact.email,
+    telephone: contact.phone,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: contact.address,
+      addressLocality: "Bengaluru",
+      addressRegion: "Karnataka",
+      addressCountry: "IN",
+      ...(postalCode ? { postalCode } : {}),
+    },
+    areaServed: "Bengaluru, Karnataka, India",
+    ...(gstin ? { taxID: gstin } : {}),
+    ...(geo ? { geo } : {}),
+    ...(/^https:\/\//i.test(mapUrl) ? { hasMap: mapUrl } : {}),
+    ...(openingHoursSpecification.length ? { openingHoursSpecification } : {}),
+    ...(sameAs.length ? { sameAs } : {}),
+  };
 }
 
 export function pageMetadata(title: string, description: string, path: string): Metadata {

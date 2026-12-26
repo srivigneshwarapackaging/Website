@@ -1,4 +1,5 @@
 import { productPath } from "@/lib/public-pages";
+import { SITE_SHORT_NAME } from "@/lib/seo";
 import Link from "next/link";
 import type {
   CompanyContent,
@@ -87,7 +88,7 @@ export function SiteFooter({
     c.name?.trim()
   );
   const waLink = whatsappUrl(contact.phone, contact.whatsappMessage);
-  const directionsLink = mapsUrl(contact.address, contact.mapUrl);
+  const directionsLink = mapsUrl(contact);
   const year = new Date().getFullYear();
 
   return (
@@ -141,6 +142,9 @@ export function SiteFooter({
                   <FooterLink href={productPath(item.slug)}>{item.name}</FooterLink>
                 </li>
               ))}
+              <li>
+                <FooterLink href={productPath("bulk-corrugated-boxes")}>Bulk orders</FooterLink>
+              </li>
               <li>
                 <FooterLink href="/lab#configure">Build your box</FooterLink>
               </li>
@@ -235,7 +239,7 @@ export function SiteFooter({
         {/* Legal bar */}
         <div className="mt-14 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-charcoal/10 pt-6">
           <p className="text-[0.75rem] text-text-muted">
-            © {year} {company.name}
+            © {year} {`${company.name} (${SITE_SHORT_NAME})`}
             {company.gstin?.trim() ? ` · GSTIN ${company.gstin}` : ""}
           </p>
 

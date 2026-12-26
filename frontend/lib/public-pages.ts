@@ -39,6 +39,8 @@ export interface ProductPage {
   photos: { src: string; alt: string }[];
   related: string[];
   guides: string[];
+  /** Adds the yearly output figure from the CMS to the specification. */
+  showOutput?: boolean;
 }
 
 /**
@@ -46,6 +48,61 @@ export interface ProductPage {
  * in general. Ratings, minimum quantities and prices are quoted per job.
  */
 export const PRODUCT_PAGES: ProductPage[] = [
+  {
+    slug: "bulk-corrugated-boxes",
+    name: "Bulk corrugated boxes",
+    title: "Bulk Corrugated Box Manufacturer in Bangalore",
+    description:
+      "Bulk corrugated boxes from Sri Vigneshwara Packaging (SVP), Bengaluru. Plain or printed, 3 to 7-ply, for orders of 5,000 and more. Get a quote.",
+    heading: "Corrugated boxes in bulk, from the manufacturer",
+    intro:
+      "Sri Vigneshwara Packaging (SVP) makes plain and printed corrugated boxes in Bengaluru for businesses that order by the thousand and reorder through the year.",
+    facts: [
+      ["Board", "3-ply, 5-ply and 7-ply"],
+      ["Sizes", "Made to your dimensions"],
+      ["Printing", "Plain kraft, or printed with your logo and product details"],
+      ["Styles", "Regular flap cartons, lid-and-base boxes and die-cut trays"],
+      ["Minimum order", "Depends on size, board and printing. Confirmed in your quote"],
+    ],
+    goodFor: [
+      "E-commerce and courier cartons",
+      "FMCG and food master cartons",
+      "Automotive and electronics parts",
+      "Pharma and export shipments",
+      "Several box sizes ordered together",
+    ],
+    sections: [
+      {
+        heading: "How a bulk order works",
+        paragraphs: [
+          "Send the box size, packed weight, quantity and any printing. We recommend a board and send a quote. If you already have a specification or a sample box, we can quote against that instead.",
+          "For repeat orders, tell us how many boxes you use in a month and how much storage you have. That lets us plan paper and machine time, and helps you decide between one large delivery and several smaller ones.",
+        ],
+      },
+      {
+        heading: "Check these before you choose a supplier",
+        paragraphs: [
+          "Ask every supplier for the GSM and BF of each paper layer, not only the ply. Ask whether the size is inside or outside, whether plates, GST and delivery are included, and what the price is at the next quantity up. Without those details, two quotes cannot be compared.",
+          "For a first large order, approve a sample packed with your own product before the full run starts.",
+        ],
+      },
+    ],
+    tell: ["Inside length, width and height", "Weight packed in each box", "Quantity now, and monthly use", "Plain or printed, and the number of colours", "Delivery location and the date you need them"],
+    questions: [
+      { q: "Can you make 5,000 or 10,000 boxes in one order?", a: "Yes. Send the size, board and date, and we will confirm the schedule with your quote." },
+      { q: "How long does a bulk order take?", a: "Our usual production time is 5 to 7 business days. Very large runs, new printing plates or new cutting dies can change that, so the quote gives the date for your order." },
+      { q: "Do you hold ISO 9001:2015 and FSC certificates?", a: "Yes. If your purchase team needs copies, ask for them with your quote." },
+      { q: "Where are the boxes made?", a: "At our factory in Kadaranahalli, Dasanapura Hobli, Bengaluru North 562162. Our earlier address was in Peenya, and some old listings may still show it." },
+    ],
+    photos: [
+      { src: "/products/custom-boxes-08.webp", alt: "Stack of printed corrugated cartons in several sizes" },
+      { src: "/products/heavy-duty-box-5ply-02.webp", alt: "Tall 5-ply corrugated box with a stitched corner joint" },
+      { src: "/products/corrugated-trays-09.webp", alt: "Open die-cut corrugated tray with printed walls and hand holes" },
+    ],
+    related: ["3-ply-corrugated-boxes", "5-ply-heavy-duty-box", "custom-corrugated-boxes"],
+    guides: ["/guides/corrugated-box-price", "/guides/gsm-bf-bursting-strength"],
+    showOutput: true,
+  },
   {
     slug: "3-ply-corrugated-boxes",
     name: "3-ply corrugated boxes",
